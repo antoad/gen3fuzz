@@ -52,3 +52,12 @@ def test_revisions_differ():
     rev0 = Symbols.load("firered_rev0")
     rev1 = Symbols.load("firered_rev1")
     assert rev0.Random.address != rev1.Random.address
+
+
+@pytest.mark.decomp
+def test_default_is_firered_rev0():
+    sym = Symbols.load()
+    assert sym.gBattleMons.address == 0x02023BE4
+    assert sym.gRngValue.address == 0x03005000
+    assert sym.Random.address == 0x08044EC8
+    assert sym.Random.address == Symbols.load("firered_rev0").Random.address

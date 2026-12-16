@@ -1,0 +1,129 @@
+"""Python face of the libmgba shim (see shim.h).
+
+    emu = Emulator(rom_path)
+    emu.load_state_file("local/golden.ss0")
+    raw = emu.read(sym.gBattleMons.address, sym.gBattleMons.size)
+    emu.run_frames(60)
+
+Addresses come from gen3fuzz.symbols, never literals.
+"""
+
+from __future__ import annotations
+
+import hashlib
+from pathlib import Path
+
+from . import savestate
+
+try:
+    from ._mgba import ffi, lib
+except ImportError as exc:  # pragma: no cover - depends on local build
+    raise ImportError(
+        "gen3fuzz.emu._mgba is not built; run `python gen3fuzz/emu/_build.py` "
+        "with MGBA_DIR set (docs/emulator.md)"
+    ) from exc
+
+# GBA work RAM regions, for hashing whole-machine state cheaply.
+EWRAM = (0x02000000, 0x40000)
+IWRAM = (0x03000000, 0x8000)
+
+
+class EmulatorError(RuntimeError):
+    pass
+
+
+class Emulator:
+    def __init__(self, rom_path: str | Path):
+        handle = lib.emu_open(str(rom_path).encode("utf-8"))
+        if handle == ffi.NULL:
+            raise EmulatorError(f"could not open {rom_path}: {self.log() or 'no log'}")
+        self._h = handle
+        self.state_size = lib.emu_state_size(handle)
+        self.log()  # drop load-time chatter
+
+    # -- lifecycle -------------------------------------------------------
+    def close(self) -> None:
+        if self._h is not None:
+            lib.emu_close(self._h)
+            self._h = None
+
+    def __enter__(self) -> "Emulator":
+        return self
+
+    def __exit__(self, *exc) -> None:
+        self.close()
+
+    def __del__(self) -> None:
+        self.close()
+
+    @staticmethod
+    def log() -> str:
+        """mGBA warnings and errors since the last call."""
+        return ffi.string(lib.emu_log()).decode("utf-8", "replace")
+
+    def reset(self) -> None:
+        lib.emu_reset(self._h)
+
+    # -- savestates ------------------------------------------------------
+    def load_state(self, state: bytes) -> None:
+        if not lib.emu_load_state(self._h, state, len(state)):
+            raise EmulatorError(f"core rejected savestate: {self.log() or 'no log'}")
+
+    def save_state(self) -> bytes:
+        buf = ffi.new("uint8_t[]", self.state_size)
+        if not lib.emu_save_state(self._h, buf, self.state_size):
+            raise EmulatorError(f"saveState failed: {self.log() or 'no log'}")
+        return bytes(ffi.buffer(buf))
+
+    def load_state_file(self, path: str | Path) -> savestate.StateFile:
+        sf = savestate.read(Path(path), self.state_size)
+        self.load_state(sf.state)
+        return sf
+
+    # -- execution -------------------------------------------------------
+    def set_keys(self, keys: int) -> None:
+        lib.emu_set_keys(self._h, keys)
+
+    def run_frame(self) -> None:
+        lib.emu_run_frame(self._h)
+
+    def run_frames(self, n: int) -> None:
+        for _ in range(n):
+            lib.emu_run_frame(self._h)
+
+    @property
+    def frame(self) -> int:
+        return lib.emu_frame_counter(self._h)
+
+    # -- memory ----------------------------------------------------------
+    def read8(self, addr: int) -> int:
+        return lib.emu_read8(self._h, addr)
+
+    def read16(self, addr: int) -> int:
+        return lib.emu_read16(self._h, addr)
+
+    def read32(self, addr: int) -> int:
+        return lib.emu_read32(self._h, addr)
+
+    def write8(self, addr: int, value: int) -> None:
+        lib.emu_write8(self._h, addr, value)
+
+    def write16(self, addr: int, value: int) -> None:
+        lib.emu_write16(self._h, addr, value)
+
+    def write32(self, addr: int, value: int) -> None:
+        lib.emu_write32(self._h, addr, value)
+
+    def read(self, addr: int, length: int) -> bytes:
+        buf = ffi.new("uint8_t[]", length)
+        lib.emu_read_block(self._h, addr, buf, length)
+        return bytes(ffi.buffer(buf))
+
+    def write(self, addr: int, data: bytes) -> None:
+        lib.emu_write_block(self._h, addr, data, len(data))
+
+    def ram_hash(self) -> str:
+        h = hashlib.sha256()
+        for addr, size in (EWRAM, IWRAM):
+            h.update(self.read(addr, size))
+        return h.hexdigest()

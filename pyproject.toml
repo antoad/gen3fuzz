@@ -11,6 +11,7 @@ dependencies = []
 
 [project.optional-dependencies]
 dev = ["pytest>=8"]
+emu = ["cffi>=1.16", "setuptools>=68"]
 
 [tool.setuptools.packages.find]
 include = ["gen3fuzz*"]
@@ -22,5 +23,5 @@ gen3fuzz = ["data/*.json"]
 testpaths = ["tests"]
 markers = [
     "decomp: needs the pret decomp files fetched by tools/fetch_decomp.py",
-    "rom: needs a FireRed 1.1 ROM in local/ (never run in CI)",
+    "rom: needs a FireRed ROM, golden.ss0 in local/ and the built emu extension (never run in CI)",
 ]

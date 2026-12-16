@@ -26,7 +26,7 @@ This architecture is not necessarily realized yet. See the _working_ section for
 
 The bulk of the code here is written in Python. The python code reaches into any C code necessary in mGBA via FFI, to avoid (to the extent is possible) any modifications of the C code. For more information, see the _dependencies_ section.
 
-Memory addresses and game constants come from the pret/pokefirered decompilation (https://github.com/pret/pokefirered), pinned in `gen3fuzz/decomp.py`. Never hard-code an address: load it with `gen3fuzz.symbols.Symbols` (e.g. `sym.gBattleMons.address`). The target ROM is FireRed (USA) 1.1, symbol table `pokefirered_rev1.sym`; `gen3fuzz.rom.require_revision` checks a ROM's hash before use.
+Memory addresses and game constants come from the pret/pokefirered decompilation (https://github.com/pret/pokefirered), pinned in `gen3fuzz/decomp.py`. Never hard-code an address: load it with `gen3fuzz.symbols.Symbols` (e.g. `sym.gBattleMons.address`). The target ROM is FireRed (USA) 1.0 (`firered_rev0`, symbol table `pokefirered.sym`), set by `decomp.TARGET_REVISION`; 1.1 (`firered_rev1`) is also supported. `gen3fuzz.rom.require_revision` checks a ROM's hash before use.
 
 ROMs, saves and savestates are never committed. They live in the gitignored `local/` folder on the machine that runs the emulator. Tests that need them are marked `@pytest.mark.rom`; CI runs `pytest -m "not rom"`.
 
@@ -38,6 +38,7 @@ ROMs, saves and savestates are never committed. They live in the gitignored `loc
 * `gen3fuzz/ids.py` game constant tables and their Showdown ids. `gen3fuzz/data/*.json` are generated: `python tools/gen_tables.py` (from the decomp) and `node adapters/showdown/gen_ids.mjs` (from the pinned `pokemon-showdown` npm package). Do not edit them by hand. Gen 3 species indices differ from the National Dex after Celebi, ability numbers shift by one after Cacophony, and FireRed's Deoxys is the Attack Forme.
 * `gen3fuzz/state.py` engine-neutral `BattleState` and its JSON form, shared by all engines.
 * `adapters/showdown/` Node side of the Showdown adapter.
+* `gen3fuzz/emu/` mGBA driven through a flat C shim (`shim.c`/`shim.h`) compiled with cffi against a static libmgba (`_build.py`, `MGBA_DIR`). `core.Emulator` loads ROMs and savestates, runs frames and reads/writes memory; `savestate.py` unpacks the frontend's PNG-wrapped `.ss0` files. Build steps in `docs/emulator.md`. Breakpoints go in the shim in M2.
 
 ## Dependencies
 

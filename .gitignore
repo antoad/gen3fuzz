@@ -20,3 +20,7 @@ dist/
 
 # Node
 node_modules/
+
+# Compiled cffi extension (python gen3fuzz/emu/_build.py)
+gen3fuzz/emu/_mgba*.pyd
+gen3fuzz/emu/_mgba*.so
