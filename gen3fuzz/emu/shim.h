@@ -40,7 +40,20 @@ void emu_write_block(emu_t* e, uint32_t addr, const uint8_t* buf, size_t len);
  * Valid until the next call into the shim. */
 const char* emu_log(void);
 
-/* Reserved for M2: execution breakpoints and write watchpoints delivered to
- * a Python callback (labelling Random() callers). */
+/* Execution breakpoints (M2). Addresses are instruction addresses without
+ * the Thumb bit. The first call attaches mGBA's ARM debugger; with no
+ * breakpoints set it runs at full speed, with any set it single-steps.
+ * emu_set_breakpoint returns 1 if added (0 if already set). */
+int emu_set_breakpoint(emu_t* e, uint32_t addr);
+int emu_clear_breakpoint(emu_t* e, uint32_t addr);
+void emu_clear_breakpoints(emu_t* e);
+
+/* Run until a breakpoint is reached (returns 1, *pc = its address, the
+ * instruction not yet executed) or the current frame ends (returns 0).
+ * Calling again after a hit resumes from that instruction. */
+int emu_run_until_break(emu_t* e, uint32_t* pc);
+
+/* r0-r15 as the CPU holds them (r15 is the pipelined PC); 16 = CPSR. */
+uint32_t emu_read_reg(emu_t* e, int n);
 
 #endif

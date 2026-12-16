@@ -4,16 +4,33 @@
 #include <stdlib.h>
 #include <string.h>
 
+/* The library's feature flags must be seen first: struct mCore has fields
+ * that exist only under USE_DEBUGGERS and others. */
+#include <mgba/flags.h>
+
 #include <mgba/core/core.h>
 #include <mgba/core/log.h>
+#include <mgba/debugger/debugger.h>
+#include <mgba/internal/arm/arm.h>
+#include <mgba/internal/gba/gba.h>
 #include <mgba/gba/core.h>
 #include <mgba-util/vfs.h>
 
 #include "shim.h"
 
+#define MAX_BREAKPOINTS 64
+
 struct emu {
 	struct mCore* core;
 	color_t* video;
+	/* Debugger, attached on first breakpoint. */
+	struct mDebugger* dbg;
+	uint32_t bp_addr[MAX_BREAKPOINTS];
+	ssize_t bp_id[MAX_BREAKPOINTS];
+	int bp_count;
+	uint32_t hit_addr;
+	int in_frame;
+	uint32_t frame_start;
 };
 
 /* ---- logging: keep WARN and worse in a buffer Python can read ---- */
@@ -86,6 +103,10 @@ void emu_close(emu_t* e) {
 	if (!e) {
 		return;
 	}
+	if (e->dbg) {
+		e->core->detachDebugger(e->core);
+		free(e->dbg);
+	}
 	mCoreConfigDeinit(&e->core->config);
 	e->core->deinit(e->core);
 	free(e->video);
@@ -149,4 +170,121 @@ void emu_write_block(emu_t* e, uint32_t addr, const uint8_t* buf, size_t len) {
 	for (size_t i = 0; i < len; ++i) {
 		e->core->rawWrite8(e->core, addr + (uint32_t) i, -1, buf[i]);
 	}
+}
+
+/* ---- breakpoints ---- */
+
+/* mDebugger has no user pointer; keep the emu alongside it. */
+struct shim_debugger {
+	struct mDebugger d;
+	emu_t* e;
+};
+
+static void _on_entered(struct mDebugger* d, enum mDebuggerEntryReason reason, struct mDebuggerEntryInfo* info) {
+	struct shim_debugger* sd = (struct shim_debugger*) d;
+	if (reason == DEBUGGER_ENTER_BREAKPOINT && info) {
+		sd->e->hit_addr = info->address;
+	}
+}
+
+static void _attach(emu_t* e) {
+	if (e->dbg) {
+		return;
+	}
+	struct shim_debugger* sd = calloc(1, sizeof(*sd));
+	sd->e = e;
+	sd->d.type = DEBUGGER_CUSTOM;
+	sd->d.entered = _on_entered;
+	e->dbg = &sd->d;
+	mDebuggerAttach(e->dbg, e->core);
+	e->dbg->state = DEBUGGER_RUNNING;
+}
+
+int emu_set_breakpoint(emu_t* e, uint32_t addr) {
+	_attach(e);
+	for (int i = 0; i < e->bp_count; ++i) {
+		if (e->bp_addr[i] == addr) {
+			return 0;
+		}
+	}
+	if (e->bp_count == MAX_BREAKPOINTS) {
+		return 0;
+	}
+	struct mBreakpoint bp = {
+		.address = addr,
+		.segment = -1,
+		.type = BREAKPOINT_HARDWARE,
+	};
+	ssize_t id = e->dbg->platform->setBreakpoint(e->dbg->platform, &bp);
+	if (id < 0) {
+		return 0;
+	}
+	e->bp_addr[e->bp_count] = addr;
+	e->bp_id[e->bp_count] = id;
+	++e->bp_count;
+	return 1;
+}
+
+int emu_clear_breakpoint(emu_t* e, uint32_t addr) {
+	for (int i = 0; i < e->bp_count; ++i) {
+		if (e->bp_addr[i] == addr) {
+			e->dbg->platform->clearBreakpoint(e->dbg->platform, e->bp_id[i]);
+			e->bp_addr[i] = e->bp_addr[e->bp_count - 1];
+			e->bp_id[i] = e->bp_id[e->bp_count - 1];
+			--e->bp_count;
+			return 1;
+		}
+	}
+	return 0;
+}
+
+void emu_clear_breakpoints(emu_t* e) {
+	while (e->bp_count) {
+		emu_clear_breakpoint(e, e->bp_addr[0]);
+	}
+}
+
+int emu_run_until_break(emu_t* e, uint32_t* pc) {
+	if (!e->dbg || !e->bp_count) {
+		/* Nothing to stop at: plain frame, full speed. */
+		if (e->in_frame) {
+			while (e->core->frameCounter(e->core) == e->frame_start) {
+				e->core->runLoop(e->core);
+			}
+			e->in_frame = 0;
+		} else {
+			e->core->runFrame(e->core);
+		}
+		return 0;
+	}
+	if (!e->in_frame) {
+		e->in_frame = 1;
+		e->frame_start = e->core->frameCounter(e->core);
+	}
+	e->dbg->state = DEBUGGER_RUNNING;
+	while (1) {
+		mDebuggerRun(e->dbg);
+		if (e->dbg->state == DEBUGGER_PAUSED) {
+			e->dbg->state = DEBUGGER_RUNNING;
+			if (pc) {
+				*pc = e->hit_addr;
+			}
+			return 1;
+		}
+		if (e->core->frameCounter(e->core) != e->frame_start) {
+			e->in_frame = 0;
+			return 0;
+		}
+	}
+}
+
+uint32_t emu_read_reg(emu_t* e, int n) {
+	struct GBA* gba = e->core->board;
+	if (n >= 0 && n < 16) {
+		return (uint32_t) gba->cpu->gprs[n];
+	}
+	if (n == 16) {
+		return (uint32_t) gba->cpu->cpsr.packed;
+	}
+	return 0;
 }

@@ -56,3 +56,11 @@ needs the ROM and `golden.ss0` in `local/`.
 zlib-compressed core state in a `gbAs` chunk, and `gbAx` extdata chunks
 (save memory and others). Only the core state is loaded; extdata is kept on
 the returned `StateFile` but not applied.
+
+## Breakpoints
+
+`Emulator.set_breakpoint(addr, handler)` stops before the instruction at
+`addr` (no Thumb bit) and calls `handler(emu, addr)`; `emu.reg(n)` reads r0-r15
+and CPSR (16). The shim attaches mGBA's ARM debugger on first use. While any
+breakpoint is set the CPU single-steps; with none set `run_frame` is the plain
+full-speed path.
