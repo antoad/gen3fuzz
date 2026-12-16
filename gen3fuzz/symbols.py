@@ -53,7 +53,7 @@ class Symbols:
         return cls(out)
 
     @classmethod
-    def load(cls, revision: str = "firered_rev1", path: Path | None = None) -> "Symbols":
+    def load(cls, revision: str = decomp.TARGET_REVISION, path: Path | None = None) -> "Symbols":
         path = path or decomp.symbol_path(revision)
         if not path.exists():
             raise FileNotFoundError(

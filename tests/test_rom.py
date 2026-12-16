@@ -1,5 +1,6 @@
 import pytest
 
+from gen3fuzz import decomp
 from gen3fuzz.rom import parse_header, require_revision
 
 
@@ -22,5 +23,15 @@ def test_parse_header():
 def test_require_revision_rejects_unknown(tmp_path):
     rom = tmp_path / "x.gba"
     rom.write_bytes(fake_rom())
-    with pytest.raises(ValueError, match="expected firered_rev1"):
+    with pytest.raises(ValueError, match=f"expected {decomp.TARGET_REVISION}"):
         require_revision(rom)
+
+
+@pytest.mark.rom
+def test_local_rom_is_target_revision():
+    from pathlib import Path
+
+    roms = sorted((Path(__file__).resolve().parent.parent / "local").glob("*.gba"))
+    if not roms:
+        pytest.skip("no ROM in local/")
+    assert require_revision(roms[0]).revision == decomp.TARGET_REVISION

@@ -9,6 +9,8 @@ import hashlib
 from dataclasses import dataclass
 from pathlib import Path
 
+from . import decomp
+
 # From pret/pokefirered's *.sha1 files.
 KNOWN_SHA1 = {
     "41cb23d8dccc8ebd7c649cd8fbb58eeace6e2fdc": "firered_rev0",
@@ -44,7 +46,7 @@ def identify(path: Path) -> RomInfo:
     return parse_header(path.read_bytes())
 
 
-def require_revision(path: Path, expected: str = "firered_rev1") -> RomInfo:
+def require_revision(path: Path, expected: str = decomp.TARGET_REVISION) -> RomInfo:
     """Raise unless ``path`` is the expected clean ROM revision."""
     info = identify(path)
     if info.revision != expected:

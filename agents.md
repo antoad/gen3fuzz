@@ -26,7 +26,7 @@ This architecture is not necessarily realized yet. See the _working_ section for
 
 The bulk of the code here is written in Python. The python code reaches into any C code necessary in mGBA via FFI, to avoid (to the extent is possible) any modifications of the C code. For more information, see the _dependencies_ section.
 
-Memory addresses and game constants come from the pret/pokefirered decompilation (https://github.com/pret/pokefirered), pinned in `gen3fuzz/decomp.py`. Never hard-code an address: load it with `gen3fuzz.symbols.Symbols` (e.g. `sym.gBattleMons.address`). The target ROM is FireRed (USA) 1.1, symbol table `pokefirered_rev1.sym`; `gen3fuzz.rom.require_revision` checks a ROM's hash before use.
+Memory addresses and game constants come from the pret/pokefirered decompilation (https://github.com/pret/pokefirered), pinned in `gen3fuzz/decomp.py`. Never hard-code an address: load it with `gen3fuzz.symbols.Symbols` (e.g. `sym.gBattleMons.address`). The target ROM is FireRed (USA) 1.0 (`firered_rev0`, symbol table `pokefirered.sym`), set by `decomp.TARGET_REVISION`; 1.1 (`firered_rev1`) is also supported. `gen3fuzz.rom.require_revision` checks a ROM's hash before use.
 
 ROMs, saves and savestates are never committed. They live in the gitignored `local/` folder on the machine that runs the emulator. Tests that need them are marked `@pytest.mark.rom`; CI runs `pytest -m "not rom"`.
 

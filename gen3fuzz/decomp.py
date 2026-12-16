@@ -18,6 +18,11 @@ SYMBOLS_COMMIT = "3b401eaf14f193946899eb7c056d5ac02a470126"
 # Commit on ``master`` used for headers and source.
 SOURCE_COMMIT = "ce6406d8c2eaf46d543c8a2606de0c3cb1951982"
 
+# The ROM revision gen3fuzz targets by default: FireRed (USA) 1.0. Both
+# revisions are supported; this only picks the default symbol table and the
+# hash that ``rom.require_revision`` expects.
+TARGET_REVISION = "firered_rev0"
+
 # Symbol file for each supported ROM revision.
 SYMBOL_FILES = {
     "firered_rev0": "pokefirered.sym",
