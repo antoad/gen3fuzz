@@ -38,6 +38,7 @@ ROMs, saves and savestates are never committed. They live in the gitignored `loc
 * `gen3fuzz/ids.py` game constant tables and their Showdown ids. `gen3fuzz/data/*.json` are generated: `python tools/gen_tables.py` (from the decomp) and `node adapters/showdown/gen_ids.mjs` (from the pinned `pokemon-showdown` npm package). Do not edit them by hand. Gen 3 species indices differ from the National Dex after Celebi, ability numbers shift by one after Cacophony, and FireRed's Deoxys is the Attack Forme.
 * `gen3fuzz/state.py` engine-neutral `BattleState` and its JSON form, shared by all engines.
 * `adapters/showdown/` Node side of the Showdown adapter.
+* `gen3fuzz/emu/` mGBA driven through a flat C shim (`shim.c`/`shim.h`) compiled with cffi against a static libmgba (`_build.py`, `MGBA_DIR`). `core.Emulator` loads ROMs and savestates, runs frames and reads/writes memory; `savestate.py` unpacks the frontend's PNG-wrapped `.ss0` files. Build steps in `docs/emulator.md`. Breakpoints go in the shim in M2.
 
 ## Dependencies
 
