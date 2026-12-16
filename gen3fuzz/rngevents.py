@@ -1,0 +1,291 @@
+"""What each battle Random() call decides, keyed by its call site.
+
+Every ``Random()`` call in src/battle_main.c, src/battle_util.c and
+src/battle_script_commands.c is listed in SITES in source order, per
+function. The call sites in the ROM are found by scanning each function's
+machine code for Thumb BL instructions to ``Random``; the k-th BL is the
+k-th entry (an inline helper counts once per expansion). ``call_sites``
+checks the counts match, so a mismatch fails loudly instead of mislabelling.
+
+A traced draw (gen3fuzz.emu.rngtrace.RngCall) becomes an RngEvent with a
+label, the battler it concerns, the decision the game derives from it and
+the raw 16-bit value. Labels are shared with the Showdown adapter, which
+feeds each Showdown draw of a label the game's raw value for it.
+
+Callers outside the battle engine that draw every frame (VBlank) or for the
+trainer AI are ignored. Any other caller, and sites listed with
+``exact=False`` (disobedience, safari, doubles targeting...), make
+``to_events`` report the run as not exactly comparable.
+
+Known asymmetries between the game and Showdown, applied by ``normalize``:
+
+| game draw                           | Showdown                        | handling                        |
+|-------------------------------------|---------------------------------|---------------------------------|
+| effect_chance for a move with no    | no draw (no ``secondary``)      | game draw dropped               |
+|   secondary effect (Tackle)         |                                 |                                 |
+| turn_number (BattleTurnPassed): one | endTurn's gen 3 quickClawRoll,  | same label; Showdown is told    |
+|   u16 per turn, read by Quick Claw  |   randomChance(1, 5)            |   raw < 0xFFFF * 20 / 100       |
+|   next turn                         |                                 |                                 |
+| Explosion / Self-Destruct: crit and | accuracy first, nothing after   | game reordered to accuracy,     |
+|   damage_roll drawn before accuracy |   a miss                        |   crit, damage_roll; on a miss  |
+|   (its battle script runs critcalc  |                                 |   the two left over are dropped |
+|   first)                            |                                 |   by the comparison             |
+| AI draws (BattleAI_*, the AI script | none for a single legal move    | ignored                         |
+|   commands, AI switching)           |                                 |                                 |
+| animations (Anim*), VBlank (2 per   | none                            | ignored                         |
+|   frame)                            |                                 |                                 |
+
+Showdown is answered with the game's raw value read the way the game's code
+reads it (``answer`` in adapters/showdown/engine.mjs), not with the game's
+decision: an accuracy roll of 96 makes Showdown's ``randomChance(acc, 100)``
+miss exactly when ``96 >= acc``. Where the two engines compare the same roll
+differently (the game fires a secondary effect on ``roll <= chance``,
+Showdown on ``roll < chance``) the end states differ, which is the point.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+from typing import Callable
+
+from .symbols import Symbols
+
+CRIT_TABLE = (16, 8, 4, 3, 2)  # sCriticalHitChance
+QUICK_CLAW = 0xFFFF * 20 // 100  # GetWhoStrikesFirst: gRandomTurnNumber < 0xFFFF * param / 100
+BATTLE_MOVE_SIZE = 12  # include/pokemon.h struct BattleMove
+SECONDARY_CHANCE_OFFSET = 5
+
+
+@dataclass(frozen=True)
+class Site:
+    label: str
+    battler: str  # which battle variable names the battler: attacker, target, active, effect
+    decide: Callable[[int], str] = lambda raw: ""
+    exact: bool = True  # False: the adapter cannot match this draw yet
+
+
+def _pct(raw: int) -> str:
+    return f"roll={raw % 100}"
+
+
+def _crit(raw: int) -> str:
+    stages = [str(i) for i, n in enumerate(CRIT_TABLE) if raw % n == 0]
+    return "crit at stages " + ",".join(stages) if stages else "no crit"
+
+
+def _chance(n: int, d: int, yes: str, no: str) -> Callable[[int], str]:
+    return lambda raw: yes if raw % d < n else no
+
+
+# function -> sites in source order (= BL order in the ROM).
+SITES: dict[str, list[Site]] = {
+    # battle_main.c
+    "TryDoEventsBeforeFirstTurn": [Site("turn_number", "attacker", lambda r: f"quick claw {'yes' if r < QUICK_CLAW else 'no'}")],
+    "BattleTurnPassed": [Site("turn_number", "attacker", lambda r: f"quick claw {'yes' if r < QUICK_CLAW else 'no'}")],
+    "GetWhoStrikesFirst": [Site("speed_tie", "active", lambda r: f"swap={r & 1}", exact=False)] * 2,
+    "HandleAction_UseMove": [Site("random_target", "attacker", lambda r: f"{r & 1}", exact=False)] * 4,
+    "TryRunFromBattle": [Site("run_chance", "active", lambda r: f"{r & 0xFF}", exact=False)],
+    "HandleAction_ThrowBait": [Site("safari", "active", exact=False)],
+    "HandleAction_ThrowRock": [Site("safari", "active", exact=False)],
+    # battle_util.c
+    "AreAllMovesUnusable": [Site("random_target", "active", exact=False)],
+    "DoBattlerEndTurnEffects": [Site("sleep_turns", "active", lambda r: f"turns={(r & 3) + 2}")],
+    "AtkCanceller_UnableToUseMove": [
+        Site("thaw", "attacker", _chance(1, 5, "thaw", "stays frozen")),
+        Site("confusion_self_hit", "attacker", lambda r: "hits itself" if r & 1 else "acts"),
+        Site("full_para", "attacker", _chance(1, 4, "fully paralyzed", "acts")),
+        Site("attract_immobile", "attacker", lambda r: "immobilized" if r & 1 else "acts"),
+    ],
+    "AbilityBattleEffects": [
+        Site("shed_skin", "active", _chance(1, 3, "cured", "not cured")),
+        Site("effect_spore", "attacker", _chance(1, 10, "fires", "no")),
+        Site("effect_spore_status", "attacker", lambda r: f"pick={r & 3}", exact=False),
+        Site("poison_point", "attacker", _chance(1, 3, "poisons", "no")),
+        Site("static", "attacker", _chance(1, 3, "paralyzes", "no")),
+        Site("flame_body", "attacker", _chance(1, 3, "burns", "no")),
+        Site("cute_charm", "attacker", _chance(1, 3, "infatuates", "no")),
+        Site("trace_target", "active", exact=False),
+    ],
+    "ItemBattleEffects": [
+        Site("random_stat_berry", "active", lambda r: f"stat={r % 5}", exact=False),
+        Site("kings_rock", "attacker", _pct),
+    ],
+    "GetMoveTarget": [Site("random_target", "attacker", exact=False)] * 3,
+    "IsMonDisobedient": [Site("disobedience", "attacker", exact=False)] * 5,
+    # battle_script_commands.c
+    "Cmd_accuracycheck": [Site("accuracy", "attacker", lambda r: f"roll={r % 100 + 1} (hit if <= accuracy)")],
+    "Cmd_critcalc": [Site("crit", "attacker", _crit)],
+    # ApplyRandomDmgMultiplier is inlined into both adjustnormaldamage commands.
+    "Cmd_adjustnormaldamage": [
+        Site("damage_roll", "attacker", lambda r: f"x{100 - r % 16}%"),
+        Site("focus_band", "target", _pct),
+    ],
+    "Cmd_adjustnormaldamage2": [
+        Site("damage_roll", "attacker", lambda r: f"x{100 - r % 16}%"),
+        Site("focus_band", "target", _pct),
+    ],
+    "SetMoveEffect": [
+        Site("sleep_turns", "effect", lambda r: f"turns={(r & 3) + 2}"),
+        Site("confusion_turns", "effect", lambda r: f"turns={r % 4 + 2}"),
+        Site("uproar_turns", "effect", lambda r: f"turns={(r & 3) + 2}", exact=False),
+        Site("tri_attack_status", "effect", lambda r: f"pick={r % 3}", exact=False),
+        Site("wrap_turns", "effect", lambda r: f"turns={(r & 3) + 3}"),
+        Site("thrash_turns", "attacker", lambda r: f"turns={(r & 1) + 2}", exact=False),
+    ],
+    "Cmd_seteffectwithchance": [Site("effect_chance", "attacker", lambda r: f"roll={r % 100} (fires if <= chance)")],
+    "Cmd_adjustsetdamage": [Site("focus_band", "target", _pct)],
+    "Cmd_setprotectlike": [Site("protect", "attacker", lambda r: f"{r}", exact=False)],
+    "Cmd_trymirrormove": [Site("mirror_move_pick", "attacker", exact=False)],
+    "Cmd_setmultihitcounter": [
+        Site("multihit", "attacker", lambda r: f"low={r & 3}", exact=False),
+        Site("multihit", "attacker", lambda r: f"hits={(r & 3) + 2}", exact=False),
+    ],
+    "TryDoForceSwitchOut": [Site("roar_level_check", "attacker", exact=False)],
+    "Cmd_forcerandomswitch": [Site("roar_pick", "target", exact=False)] * 3,
+    "Cmd_tryconversiontypechange": [Site("conversion_pick", "attacker", exact=False)],
+    "Cmd_tryKO": [
+        Site("focus_band", "target", _pct),
+        Site("ohko", "attacker", _pct, exact=False),
+        Site("ohko", "attacker", _pct, exact=False),
+    ],
+    "Cmd_metronome": [Site("metronome_pick", "attacker", exact=False)],
+    "Cmd_psywavedamageeffect": [Site("psywave", "attacker", exact=False)],
+    "Cmd_disablelastusedattack": [Site("disable_turns", "target", lambda r: f"turns={(r & 3) + 2}")],
+    "Cmd_trysetencore": [Site("encore_turns", "target", lambda r: f"turns={(r & 3) + 3}")],
+    "Cmd_settypetorandomresistance": [Site("conversion2_pick", "attacker", exact=False)],
+    "Cmd_trychoosesleeptalkmove": [Site("sleep_talk_pick", "attacker", exact=False)],
+    "Cmd_tryspiteppreduce": [Site("spite_pp", "target", lambda r: f"pp={(r & 3) + 2}")],
+    "Cmd_presentdamagecalculation": [Site("present", "attacker", exact=False)],
+    "Cmd_magnitudedamagecalculation": [Site("magnitude", "attacker", exact=False)],
+    "Cmd_assistattackselect": [Site("assist_pick", "attacker", exact=False)],
+    "Cmd_pickup": [Site("pickup", "active", exact=False)] * 2,
+    "Cmd_handleballthrow": [Site("ball_shake", "target", exact=False)],
+}
+
+# Every other function in the ROM that calls Random() (184 in rev0, found by
+# scanning for BLs) is outside the battle engine: overworld, contests, union
+# room... A draw from one of those during a turn is "unknown".
+IGNORED_FUNCTIONS = {
+    "VBlankCB_Battle", "VBlankIntr",
+    # src/battle_ai_script_commands.c
+    "Cmd_get_ability", "Cmd_if_random_less_than", "Cmd_if_random_greater_than",
+    "Cmd_if_random_equal", "Cmd_if_random_not_equal", "Cmd_if_random_safari_flee",
+    # src/battle_ai_switch_items.c
+    "ShouldSwitchIfNaturalCure", "ShouldSwitchIfWonderGuard", "FindMonThatAbsorbsOpponentsMove",
+    "FindMonWithFlagsAndSuperEffective", "HasSuperEffectiveMoveAgainstOpponents",
+    "GetMostSuitableMonToSwitchInto",
+    # src/battle_controller_opponent.c: the opponent's choice, given to Showdown as a choice
+    "OpponentHandleChooseMove", "GetDefaultMoveTarget",
+}
+IGNORED_PREFIXES = ("BattleAI_", "Anim")
+DROPPED_LABELS: set[str] = set()
+CRIT_FIRST_MOVES = {120, 153}  # MOVE_SELF_DESTRUCT, MOVE_EXPLOSION
+
+BATTLER_VARS = {
+    "attacker": "gBattlerAttacker",
+    "target": "gBattlerTarget",
+    "active": "gActiveBattler",
+    "effect": "gEffectBattler",
+}
+
+THUMB_BL_HI, THUMB_BL_LO = 0b11110, 0b11111
+
+
+def _bl_targets(code: bytes, base: int):
+    """Yield (return address, target) for each Thumb BL in ``code``."""
+    for i in range(0, len(code) - 3, 2):
+        hi = int.from_bytes(code[i:i + 2], "little")
+        lo = int.from_bytes(code[i + 2:i + 4], "little")
+        if hi >> 11 == THUMB_BL_HI and lo >> 11 == THUMB_BL_LO:
+            offset = ((hi & 0x7FF) << 12) | ((lo & 0x7FF) << 1)
+            if offset & 0x400000:
+                offset -= 0x800000
+            yield base + i + 4, base + i + 4 + offset
+
+
+def call_sites(sym: Symbols, read: Callable[[int, int], bytes]) -> dict[int, tuple[str, Site]]:
+    """Map each return address after a BL to Random to (function, Site)."""
+    random = sym["Random"].address & ~1
+    out: dict[int, tuple[str, Site]] = {}
+    for name, sites in SITES.items():
+        func = sym[name]
+        start = func.address & ~1
+        rets = [ret for ret, target in _bl_targets(read(start, func.size), start) if target == random]
+        if len(rets) != len(sites):
+            raise ValueError(f"{name}: {len(rets)} calls to Random in the ROM, {len(sites)} in SITES")
+        for ret, site in zip(rets, sites):
+            out[ret] = (name, site)
+    return out
+
+
+@dataclass(frozen=True)
+class RngEvent:
+    label: str
+    battler: int
+    decision: str
+    raw: int
+    caller: str
+    move: int = 0  # gCurrentMove at the draw
+    exact: bool = True
+
+
+@dataclass
+class EventList:
+    events: list[RngEvent] = field(default_factory=list)
+    unknown: list[str] = field(default_factory=list)  # callers with no SITES entry
+
+    @property
+    def exact(self) -> bool:
+        return not self.unknown and all(e.exact for e in self.events)
+
+
+class EventMapper:
+    """Turns traced Random() calls into RngEvents for one ROM."""
+
+    def __init__(self, sym: Symbols, read: Callable[[int, int], bytes]):
+        self.sym = sym
+        self.read = read
+        self.sites = call_sites(sym, read)
+        moves = sym["gBattleMoves"]
+        self._moves = read(moves.address, moves.size)
+
+    def secondary_chance(self, move: int) -> int:
+        return self._moves[move * BATTLE_MOVE_SIZE + SECONDARY_CHANCE_OFFSET]
+
+    def context(self, read8: Callable[[int], int], read16: Callable[[int], int]) -> dict:
+        """Battle variables to capture at each draw (call from the breakpoint)."""
+        ctx = {k: read8(self.sym[v].address) for k, v in BATTLER_VARS.items()}
+        ctx["move"] = read16(self.sym["gCurrentMove"].address)
+        return ctx
+
+    def to_events(self, calls, contexts) -> EventList:
+        out = EventList()
+        for call, ctx in zip(calls, contexts):
+            if call.function in IGNORED_FUNCTIONS or call.function.startswith(IGNORED_PREFIXES):
+                continue
+            hit = self.sites.get(call.lr & ~1)
+            if hit is None:
+                out.unknown.append(call.caller)
+                continue
+            name, site = hit
+            out.events.append(RngEvent(
+                site.label, ctx[site.battler], site.decide(call.value), call.value,
+                call.caller, ctx["move"], site.exact,
+            ))
+        return out
+
+    def normalize(self, events: list[RngEvent]) -> list[RngEvent]:
+        """Drop game draws Showdown has no counterpart for (see module docstring)."""
+        kept: list[RngEvent] = []
+        for e in events:
+            if e.label in DROPPED_LABELS:
+                continue
+            if e.label == "effect_chance" and self.secondary_chance(e.move) == 0:
+                continue
+            if (e.label == "accuracy" and e.move in CRIT_FIRST_MOVES and len(kept) >= 2
+                    and [k.label for k in kept[-2:]] == ["crit", "damage_roll"]
+                    and kept[-1].move == e.move and kept[-1].battler == e.battler):
+                kept.insert(len(kept) - 2, e)
+                continue
+            kept.append(e)
+        return kept

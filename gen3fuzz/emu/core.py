@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import hashlib
 from pathlib import Path
+from typing import Callable
 
 from . import savestate
 
@@ -39,6 +40,8 @@ class Emulator:
             raise EmulatorError(f"could not open {rom_path}: {self.log() or 'no log'}")
         self._h = handle
         self.state_size = lib.emu_state_size(handle)
+        self._breaks: dict[int, Callable[["Emulator", int], None]] = {}
+        self._pc = ffi.new("uint32_t*")
         self.log()  # drop load-time chatter
 
     # -- lifecycle -------------------------------------------------------
@@ -85,11 +88,43 @@ class Emulator:
         lib.emu_set_keys(self._h, keys)
 
     def run_frame(self) -> None:
-        lib.emu_run_frame(self._h)
+        """Run to the end of the frame, calling breakpoint handlers on the way."""
+        if not self._breaks:
+            lib.emu_run_frame(self._h)
+            return
+        while lib.emu_run_until_break(self._h, self._pc):
+            pc = self._pc[0]
+            handler = self._breaks.get(pc)
+            if handler is not None:
+                handler(self, pc)
 
     def run_frames(self, n: int) -> None:
         for _ in range(n):
-            lib.emu_run_frame(self._h)
+            self.run_frame()
+
+    # -- breakpoints -----------------------------------------------------
+    def set_breakpoint(self, addr: int, handler: Callable[["Emulator", int], None]) -> None:
+        """Call ``handler(emu, addr)`` before the instruction at ``addr`` runs.
+
+        ``addr`` is the instruction address without the Thumb bit. While any
+        breakpoint is set the CPU single-steps, which is much slower.
+        """
+        addr &= ~1
+        lib.emu_set_breakpoint(self._h, addr)
+        self._breaks[addr] = handler
+
+    def clear_breakpoint(self, addr: int) -> None:
+        addr &= ~1
+        lib.emu_clear_breakpoint(self._h, addr)
+        self._breaks.pop(addr, None)
+
+    def clear_breakpoints(self) -> None:
+        lib.emu_clear_breakpoints(self._h)
+        self._breaks.clear()
+
+    def reg(self, n: int) -> int:
+        """r0-r15 (r15 is the pipelined PC); 16 is CPSR."""
+        return lib.emu_read_reg(self._h, n)
 
     @property
     def frame(self) -> int:
