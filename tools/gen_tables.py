@@ -29,6 +29,8 @@ TABLES = {
     "status3": ("battle.h", "STATUS3_", set()),
     "side_status": ("battle.h", "SIDE_STATUS_", set()),
     "weather": ("battle.h", "B_WEATHER_", set()),
+    "battle_type": ("battle.h", "BATTLE_TYPE_", set()),
+    "battle_outcome": ("battle.h", "B_OUTCOME_", set()),
 }
 
 # Defines that are counts or ranges, not identities.
