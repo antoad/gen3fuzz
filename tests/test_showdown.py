@@ -1,0 +1,67 @@
+"""Showdown engine round trips. Skip unless Node and adapters/showdown/node_modules exist."""
+
+import pytest
+
+from gen3fuzz.showdown import ENGINE, ShowdownEngine, find_node
+from gen3fuzz.state import BattleState, MonState, MoveSlot, SideState
+
+pytestmark = pytest.mark.skipif(
+    find_node() is None or not (ENGINE.parent / "node_modules" / "pokemon-showdown").exists(),
+    reason="needs node and `npm ci` in adapters/showdown",
+)
+
+
+def mon(species, level, hp, stats, types, ability, personality, ivs, evs=(0,) * 6):
+    return MonState(
+        species=species, level=level, moves=[MoveSlot("TACKLE", 35)], hp=hp, max_hp=hp,
+        stats=stats, ability=ability, types=types, personality=personality, ivs=ivs, evs=evs,
+    )
+
+
+# The golden savestate's battlers, with only Tackle.
+STATE = BattleState(sides=(
+    SideState(party=[mon("SQUIRTLE", 6, 21, {"atk": 12, "def": 14, "spe": 10, "spa": 13, "spd": 11},
+                         ("WATER", "WATER"), "TORRENT", 19, (6, 26, 27, 13, 18, 7), (0, 0, 0, 0, 1, 0))]),
+    SideState(party=[mon("PIDGEY", 9, 26, {"atk": 13, "def": 12, "spe": 15, "spa": 11, "spd": 11},
+                         ("NORMAL", "FLYING"), "KEEN_EYE", 24, (6,) * 6)]),
+))
+
+
+@pytest.fixture(scope="module")
+def sd():
+    with ShowdownEngine() as engine:
+        yield engine
+
+
+def test_version(sd):
+    assert sd.version == "0.11.11"
+
+
+def test_same_seed_replays(sd):
+    a, b = sd.run_turn(STATE, 7), sd.run_turn(STATE, 7)
+    assert a.log == b.log
+    assert a.state == b.state
+
+
+def test_tackle_damage_in_gen3_range(sd):
+    seen = set()
+    for seed in range(200):
+        r = sd.run_turn(STATE, seed)
+        squirtle, pidgey = (r.state.sides[i].party[0] for i in (0, 1))
+        lost = (21 - squirtle.hp, 26 - pidgey.hp)
+        assert lost[0] in {0, 5, 6, 7, 12, 13, 14, 15}
+        assert lost[1] in {0, 3, 4, 6, 7, 8}
+        assert squirtle.stats == STATE.sides[0].party[0].stats
+        seen.add(lost)
+    assert len(seen) > 3
+
+
+def test_overrides_apply(sd):
+    import copy
+
+    state = copy.deepcopy(STATE)
+    state.sides[1].party[0].hp = 1
+    r = sd.run_turn(state, 0)
+    assert r.state.sides[1].party[0].hp in (0, 1)
+    if r.state.sides[1].party[0].hp == 0:
+        assert r.ended and r.winner == "p1"
