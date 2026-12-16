@@ -1,0 +1,9 @@
+{
+  "name": "gen3fuzz-showdown-adapter",
+  "private": true,
+  "description": "Pokemon Showdown side of gen3fuzz",
+  "type": "module",
+  "dependencies": {
+    "pokemon-showdown": "0.11.11"
+  }
+}
