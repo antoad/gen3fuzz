@@ -75,11 +75,17 @@ class ShowdownEngine:
         return res
 
     def run_turn(self, state: BattleState, seed: int | str,
-                 choices: tuple[str, str] = ("move 1", "move 1")) -> ShowdownResult:
-        res = self._call({
+                 choices: tuple[str, str] = ("move 1", "move 1"),
+                 script: list[dict] | None = None) -> ShowdownResult:
+        """``script``: the game's battle draws, [{"label", "raw"}] in order. Showdown's
+        own draws come back in ``raw["draws"]`` and unused events in ``raw["unused"]``."""
+        req = {
             "cmd": "run_turn", "state": json.loads(state.to_json()),
             "seed": seed, "choices": list(choices),
-        })
+        }
+        if script is not None:
+            req["script"] = script
+        res = self._call(req)
         return ShowdownResult(
             state=BattleState.from_json(json.dumps(res["state"])),
             log=res["log"], seed=res["seed"], ended=res["ended"], winner=res["winner"], raw=res,

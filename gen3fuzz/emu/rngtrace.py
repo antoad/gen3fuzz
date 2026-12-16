@@ -45,7 +45,8 @@ class RngCall:
 
 
 class RngTracer:
-    def __init__(self, turn: GameTurn, verify: bool = True):
+    def __init__(self, turn: GameTurn, verify: bool = True, capture=None):
+        """``capture(emu)`` runs at each call; its results go in ``contexts``."""
         self.turn = turn
         self.emu = turn.emu
         self.sym = turn.sym
@@ -54,6 +55,8 @@ class RngTracer:
         self.calls: list[RngCall] = []
         self._verify = verify
         self.verified: bool | None = None
+        self._capture = capture
+        self.contexts: list = []
 
     def _on_random(self, emu, pc) -> None:
         lr = emu.reg(14)
@@ -66,6 +69,8 @@ class RngTracer:
             caller = f"{symbol.name}+{offset:#x}"
         call = RngCall(emu.frame, caller, function, lr, emu.read32(self.rng_addr))
         self.calls.append(call)
+        if self._capture is not None:
+            self.contexts.append(self._capture(emu))
         if self._verify and self.verified is None:
             ret = lr & ~1
 
@@ -84,3 +89,15 @@ class RngTracer:
 
     def by_function(self) -> Counter:
         return Counter(c.function for c in self.calls)
+
+
+def trace_events(turn: GameTurn, mapper=None, **run_args):
+    """Run one turn under the tracer and return (TurnResult, EventList, tracer)."""
+    from ..rngevents import EventMapper
+
+    if mapper is None:
+        mapper = EventMapper(turn.sym, turn.emu.read)
+    capture = lambda emu: mapper.context(emu.read8, emu.read16)
+    with RngTracer(turn, capture=capture) as tracer:
+        result = turn.run_turn(**run_args)
+    return result, mapper.to_events(tracer.calls, tracer.contexts), tracer

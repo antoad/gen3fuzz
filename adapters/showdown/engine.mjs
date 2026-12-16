@@ -7,6 +7,14 @@
 //           {"id": any, "ok": false, "error": "..."}
 // {"cmd": "version"} answers with the pinned pokemon-showdown version.
 //
+// Scripted mode: add "script": [{"label": "accuracy", "raw": 50154}, ...] (the
+// game's battle draws, gen3fuzz/rngevents.py). Every draw Showdown makes
+// during the turn is labelled from its call site (see classify) and, when
+// the script still holds an unused event with that label, answered from the
+// game's raw 16-bit value the way the game's code reads it; otherwise the
+// seeded PRNG answers. The response then carries "draws": Showdown's own
+// ordered draws [{label, call, args, result, scripted, index}].
+//
 // BattleState uses the game's constant names (gen3fuzz/state.py); names are
 // mapped through gen3fuzz/data/showdown_ids.json. The team is built with the
 // exact level, IVs, EVs and nature, then HP, status, boosts, stats and PP are
@@ -164,7 +172,7 @@ function seedString(seed) {
   throw new Error(`bad seed ${seed}`);
 }
 
-function runTurn({state, seed, choices}) {
+function runTurn({state, seed, choices, script}) {
   if (state.format !== 'singles') throw new Error('only singles');
   if (state.weather || state.sides.some(s => s.side_status)) {
     throw new Error('preset weather and side statuses are not supported yet');
@@ -181,6 +189,8 @@ function runTurn({state, seed, choices}) {
     applyOverrides(active, side.party[side.active[0]]);
   });
   const startLog = battle.log.length;
+  let scripted = null;
+  if (script) battle.prng = scripted = new ScriptedPRNG(battle.prng, battle, script);
   battle.makeChoices(choices[0], choices[1]);
   const after = state.sides.map((side, i) => ({
     ...side,
@@ -192,10 +202,115 @@ function runTurn({state, seed, choices}) {
     state: {...state, sides: after, weather: WEATHER_BITS[battle.field.weather] ?? 0},
     // Drop the wall-clock timestamp line so logs replay identically.
     log: battle.log.slice(startLog).filter(l => !l.startsWith('|t:|')),
-    seed: battle.prngSeed ?? null,
+    seed: battle.prngSeed ?? scripted?.base.startingSeed ?? null,
     ended: battle.ended,
     winner: battle.ended ? battle.winner : null,
+    ...(scripted ? {draws: scripted.draws, unused: scripted.script.filter(e => !e.used).map(e => e.label)} : {}),
   };
+}
+
+// -- scripted PRNG ---------------------------------------------------------
+
+// Event-handler effects whose draws have a game counterpart: (effect id,
+// event id) -> label. Everything else is classified from the JS stack.
+const EFFECT_LABELS = {
+  'par/BeforeMove': 'full_para',
+  'confusion/BeforeMove': 'confusion_self_hit',
+  'attract/BeforeMove': 'attract_immobile',
+  'frz/BeforeMove': 'thaw',
+  'slp/Start': 'sleep_turns',
+  'confusion/Start': 'confusion_turns',
+  'partiallytrapped/Duration': 'wrap_turns',
+  'static/DamagingHit': 'static',
+  'flamebody/DamagingHit': 'flame_body',
+  'poisonpoint/DamagingHit': 'poison_point',
+  'cutecharm/DamagingHit': 'cute_charm',
+  'effectspore/DamagingHit': 'effect_spore',
+  'shedskin/Residual': 'shed_skin',
+  'focusband/Damage': 'focus_band',
+  'quickclaw/FractionalPriority': 'quick_claw',
+};
+
+function stackNames() {
+  const old = Error.stackTraceLimit;
+  Error.stackTraceLimit = 40;
+  const stack = new Error().stack;
+  Error.stackTraceLimit = old;
+  return stack.split('\n').slice(1).map(l => (l.match(/at (?:[\w$]+\.)*([\w$<>]+) /) || [])[1] || '');
+}
+
+function classify(battle, call) {
+  const names = stackNames();
+  const has = n => names.includes(n);
+  if (call === 'shuffle' && has('speedSort')) return 'speed_tie';
+  if (has('endTurn') && call === 'randomChance') return 'turn_number'; // gen 3 quickClawRoll
+  if (has('randomizer')) return 'damage_roll';
+  const key = `${battle.effect?.id}/${battle.event?.id}`;
+  if (EFFECT_LABELS[key]) return EFFECT_LABELS[key];
+  if (has('secondaries') || has('selfDrops')) return 'effect_chance';
+  if (has('getDamage') && call === 'randomChance') return 'crit';
+  if ((has('tryMoveHit') || has('hitStepAccuracy')) && call === 'randomChance') return 'accuracy';
+  const top = names.find(n => !['stackNames', 'classify', 'draw', 'random', 'randomChance',
+    'sample', 'shuffle', 'Error'].includes(n));
+  return `unknown:${key}:${top}`;
+}
+
+// How the game reads its raw value for each label, as Showdown's answer.
+// Generic rules: random(n) -> raw % n, random(m, n) -> m + raw % (n - m),
+// randomChance(n, d) -> raw % d < n. These match the game where it draws
+// "Random() % d" (accuracy roll, damage roll, crit, para, thaw, 1/3
+// abilities, effect chance, turn counts: & 3 == % 4).
+const ANSWER_OVERRIDES = {
+  // AtkCanceller_UnableToUseMove: "if (Random() & 1)" -> hits itself / immobile.
+  confusion_self_hit: (raw, call) => call === 'randomChance' ? (raw & 1) === 1 : null,
+  attract_immobile: (raw, call) => call === 'randomChance' ? (raw & 1) === 1 : null,
+  // GetWhoStrikesFirst: gRandomTurnNumber < 0xFFFF * 20 / 100 (Quick Claw's param).
+  turn_number: (raw, call, args) => call === 'randomChance'
+    ? raw < Math.floor(0xFFFF * Math.round(100 * args[0] / args[1]) / 100) : null,
+  // Focus Band: Random() % 100 < 10; Showdown asks randomChance(1, 10).
+  focus_band: (raw, call, args) => call === 'randomChance' ? raw % 100 < 100 * args[0] / args[1] : null,
+};
+
+function answer(label, raw, call, args) {
+  const special = ANSWER_OVERRIDES[label];
+  if (special) {
+    const v = special(raw, call, args);
+    if (v !== null) return v;
+  }
+  if (call === 'randomChance') return raw % args[1] < args[0];
+  if (call === 'random' && args[0] !== undefined) {
+    if (args[1]) return args[0] + raw % (args[1] - args[0]);
+    return raw % args[0];
+  }
+  return null; // real-valued random(), sample, shuffle: no game counterpart
+}
+
+class ScriptedPRNG {
+  constructor(base, battle, script) {
+    this.base = base;
+    this.battle = battle;
+    this.script = script.map(e => ({...e, used: false}));
+    this.draws = [];
+    this.startingSeed = base.startingSeed;
+  }
+  getSeed() { return this.base.getSeed(); }
+  clone() { return this.base.clone(); }
+  draw(call, args, fallback) {
+    const label = classify(this.battle, call);
+    const index = this.script.findIndex(e => !e.used && e.label === label);
+    let result = null;
+    if (index >= 0) result = answer(label, this.script[index].raw, call, args);
+    const scripted = result !== null;
+    if (scripted) this.script[index].used = true;
+    else result = fallback();
+    this.draws.push({label, call, args: args.filter(a => typeof a !== 'object'), result: typeof result === 'object' ? null : result,
+      scripted, index: scripted ? index : null});
+    return result;
+  }
+  random(from, to) { return this.draw('random', [from, to].filter(a => a !== undefined), () => this.base.random(from, to)); }
+  randomChance(n, d) { return this.draw('randomChance', [n, d], () => this.base.randomChance(n, d)); }
+  sample(items) { return this.draw('sample', [items.length], () => this.base.sample(items)); }
+  shuffle(items, start, end) { return this.draw('shuffle', [], () => this.base.shuffle(items, start, end)); }
 }
 
 const rl = readline.createInterface({input: process.stdin, terminal: false});
