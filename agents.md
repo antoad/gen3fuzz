@@ -26,9 +26,22 @@ This architecture is not necessarily realized yet. See the _working_ section for
 
 The bulk of the code here is written in Python. The python code reaches into any C code necessary in mGBA via FFI, to avoid (to the extent is possible) any modifications of the C code. For more information, see the _dependencies_ section.
 
+Memory addresses and game constants come from the pret/pokefirered decompilation (https://github.com/pret/pokefirered), pinned in `gen3fuzz/decomp.py`. Never hard-code an address: load it with `gen3fuzz.symbols.Symbols` (e.g. `sym.gBattleMons.address`). The target ROM is FireRed (USA) 1.1, symbol table `pokefirered_rev1.sym`; `gen3fuzz.rom.require_revision` checks a ROM's hash before use.
+
+ROMs, saves and savestates are never committed. They live in the gitignored `local/` folder on the machine that runs the emulator. Tests that need them are marked `@pytest.mark.rom`; CI runs `pytest -m "not rom"`.
+
+## Layout
+
+* `gen3fuzz/decomp.py` pinned decomp commits; `tools/fetch_decomp.py` downloads the files into `third_party/decomp/` (gitignored).
+* `gen3fuzz/symbols.py` .sym loader, name lookup and address-to-function lookup (for labelling RNG callers).
+* `gen3fuzz/structs.py` byte codecs for `BattlePokemon` (`gBattleMons`) and party `Pokemon` (encrypted, checksummed). `tests/test_structs.py` compiles the decomp's own struct definitions and compares bytes.
+* `gen3fuzz/ids.py` game constant tables and their Showdown ids. `gen3fuzz/data/*.json` are generated: `python tools/gen_tables.py` (from the decomp) and `node adapters/showdown/gen_ids.mjs` (from the pinned `pokemon-showdown` npm package). Do not edit them by hand. Gen 3 species indices differ from the National Dex after Celebi, ability numbers shift by one after Cacophony, and FireRed's Deoxys is the Attack Forme.
+* `gen3fuzz/state.py` engine-neutral `BattleState` and its JSON form, shared by all engines.
+* `adapters/showdown/` Node side of the Showdown adapter.
+
 ## Dependencies
 
-These forks have not necessarily been completed. See the _working_ section for more information.
+These forks have not necessarily been completed. The plan is to use mGBA's existing Python bindings first and limit the mGBA fork to exposing debugger breakpoints and watchpoints to Python (needed to label RNG draws by caller). See the _working_ section for more information.
 
 A local fork of the open source emulator mgba is maintained here. Changes will be made to facilitate discovery of memory locations of important variables such as Pokemon species, status, and HP values, to the extent that memory location discovery may not already exist. This fork will have a python interface exposed.
 
@@ -44,8 +57,10 @@ As you the agent complete tasks in the _planned_ section, you can write details 
 
 This section is not a complete list of tasks, only including immediate tasks that are of the higher relative priority.
 
-
+* M1: one-turn round trip. Build mGBA with Python bindings; load the ROM and a golden savestate from `local/`; inject two single battlers with one move each into `gBattleMons`; write `gRngValue`; run until `gBattleMainFunc` is back at action selection or `gBattleOutcome` is set; read the state back. Showdown adapter (long-lived Node process, JSON lines) runs the same turn. Twenty hand-picked cases; exit when the same seed replays byte-identically and HP and status match Showdown or each mismatch is explained.
+* M1: decode `status2`/`status3` into named volatiles in `gen3fuzz/state.py`.
+* M2: breakpoint hook in the mGBA fork, caller-to-event table for `Random()`, scripted PRNG in Showdown, seed search, RNG-trace and event-log diffs.
 
 ## Completed
 
-Nothing is here yet.
+* M0: repo skeleton. Python package, `.gitignore` for game files, pinned decomp fetch, symbol loader, generated game and Showdown id tables, `BattlePokemon` and party `Pokemon` codecs verified against the decomp's struct layout, `BattleState` model with JSON round trip, CI running the ROM-free tests and checking the generated Showdown table is current.

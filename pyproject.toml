@@ -1,0 +1,26 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "gen3fuzz"
+version = "0.0.1"
+description = "Fuzz Gen 3 Pokemon battle simulators against FireRed running in mGBA"
+requires-python = ">=3.11"
+dependencies = []
+
+[project.optional-dependencies]
+dev = ["pytest>=8"]
+
+[tool.setuptools.packages.find]
+include = ["gen3fuzz*"]
+
+[tool.setuptools.package-data]
+gen3fuzz = ["data/*.json"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+markers = [
+    "decomp: needs the pret decomp files fetched by tools/fetch_decomp.py",
+    "rom: needs a FireRed 1.1 ROM in local/ (never run in CI)",
+]

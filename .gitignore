@@ -1,0 +1,22 @@
+# Game files never go in git: keep ROMs, saves and savestates in local/
+local/
+*.gba
+*.GBA
+*.sav
+*.ss[0-9]
+*.state
+
+# Decomp downloads (fetched by tools/fetch_decomp.py)
+third_party/decomp/
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+*.egg-info/
+.pytest_cache/
+build/
+dist/
+
+# Node
+node_modules/

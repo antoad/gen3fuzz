@@ -1,0 +1,39 @@
+name: CI
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+
+jobs:
+  python:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        python-version: ["3.11", "3.13"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+      - name: Install
+        run: pip install -e ".[dev]"
+      - name: Fetch pinned decomp files
+        run: python tools/fetch_decomp.py
+      - name: Test (ROM-free)
+        run: pytest -m "not rom"
+
+  showdown-ids:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Install Showdown
+        working-directory: adapters/showdown
+        run: npm ci
+      - name: Regenerate Showdown id table
+        run: node adapters/showdown/gen_ids.mjs
+      - name: Generated table is committed and current
+        run: git diff --exit-code gen3fuzz/data/
