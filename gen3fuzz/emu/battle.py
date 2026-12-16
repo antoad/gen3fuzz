@@ -136,16 +136,24 @@ class GameTurn:
 
         With ``faint_bench`` every other party mon is set to 0 HP, so a
         faint ends the battle instead of bringing in a replacement.
+
+        The player's mon keeps the OT id and name already in party slot 0
+        (the save's own trainer), whatever ``ot_id`` the state gives: a mon
+        from another trainer above the badge level cap disobeys
+        (IsMonDisobedient), which would turn the case into a different one.
         """
         if state.format != "singles":
             raise ValueError("GameTurn only drives singles")
         for side_index, side in enumerate(state.sides):
             mon = side.party[side.active[0]]
             battler = side_index  # singles: player 0, opponent 1
-            self.emu.write(self._addr("gBattleMons") + battler * BATTLE_POKEMON_SIZE,
-                           mon.to_battle_pokemon().pack())
+            bp = mon.to_battle_pokemon()
+            if side_index == PLAYER:
+                own = self.read_party(PLAYER, 0)
+                bp.ot_id, bp.ot_name = own.ot_id, own.ot_name
+            self.emu.write(self._addr("gBattleMons") + battler * BATTLE_POKEMON_SIZE, bp.pack())
             self.emu.write32(self._addr("gStatuses3") + 4 * battler, mon.status3)
-            self._write_party_slot(side_index, 0, mon)
+            self._write_party_slot(side_index, 0, mon, keep_ot=side_index == PLAYER)
             self.emu.write8(self._addr("gBattlerPartyIndexes") + 2 * battler, 0)
             if faint_bench:
                 for slot in range(1, 6):
@@ -158,10 +166,12 @@ class GameTurn:
         # Let the opponent choose again from the injected moves.
         self.emu.write8(self._addr("gBattleCommunication") + OPPONENT, STATE_BEFORE_ACTION_CHOSEN)
 
-    def _write_party_slot(self, side: int, slot: int, mon: MonState) -> None:
+    def _write_party_slot(self, side: int, slot: int, mon: MonState, keep_ot: bool) -> None:
         p = self.read_party(side, slot)
         bp = mon.to_battle_pokemon()
-        p.personality, p.ot_id = bp.personality, bp.ot_id
+        p.personality = bp.personality
+        if not keep_ot:
+            p.ot_id = bp.ot_id
         p.species, p.held_item, p.friendship = bp.species, bp.item, bp.friendship
         p.moves, p.pp, p.pp_bonuses = list(bp.moves), list(bp.pp), bp.pp_bonuses
         p.evs = list(mon.evs)

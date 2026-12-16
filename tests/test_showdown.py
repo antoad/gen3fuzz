@@ -65,3 +65,12 @@ def test_overrides_apply(sd):
     assert r.state.sides[1].party[0].hp in (0, 1)
     if r.state.sides[1].party[0].hp == 0:
         assert r.ended and r.winner == "p1"
+
+
+@pytest.mark.parametrize("name", [c.name for c in __import__("gen3fuzz.cases.m1", fromlist=["CASES"]).CASES])
+def test_m1_case_runs_in_showdown(sd, name):
+    from gen3fuzz.cases.m1 import BY_NAME
+
+    state = BY_NAME[name].build()
+    result = sd.run_turn(state, 3)
+    assert result.state.sides[0].party[0].hp <= state.sides[0].party[0].max_hp
