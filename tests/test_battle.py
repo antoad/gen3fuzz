@@ -92,3 +92,30 @@ def test_faint_ends_battle(turn):
     result = run(turn, 0, state)
     assert result.outcome == ids.game()["battle_outcome"]["WON"]
     assert result.state.sides[1].party[0].hp == 0
+
+
+def test_injected_player_mon_obeys(turn):
+    """A level 50 mon from another trainer would disobey; inject keeps the save's OT."""
+    from gen3fuzz.cases.m1 import BY_NAME
+
+    state = BY_NAME["tackle"].build()
+    state.sides[0].party[0].ot_id = 0xDEADBEEF
+    for seed in range(5):
+        result = run(turn, seed, state)
+        assert result.state.sides[0].party[0].moves[0].pp == 9  # used Tackle
+        assert result.state.sides[0].party[0].status.kind is None
+
+
+@pytest.mark.parametrize("name", [
+    "tackle", "thunder_wave", "sleep_powder", "toxic_tick", "focus_energy", "explosion",
+])
+def test_m1_case_runs(turn, name):
+    from gen3fuzz.cases.m1 import BY_NAME
+
+    state = BY_NAME[name].build()
+    result = run(turn, 1, state)
+    if name == "explosion":
+        assert result.outcome == ids.game()["battle_outcome"]["WON"]
+        assert result.state.sides[1].party[0].hp == 0
+    else:
+        assert result.outcome == 0

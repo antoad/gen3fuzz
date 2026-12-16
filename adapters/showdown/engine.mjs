@@ -27,6 +27,26 @@ const ids = JSON.parse(fs.readFileSync(path.join(root, 'gen3fuzz/data/showdown_i
 const version = JSON.parse(fs.readFileSync(path.join(here, 'node_modules/pokemon-showdown/package.json'))).version;
 const dex = Dex.mod('gen3');
 const FORMAT = 'gen3customgame';
+const game = JSON.parse(fs.readFileSync(path.join(root, 'gen3fuzz/data/game_constants.json')));
+
+// Showdown field/side ids -> the game's gBattleWeather / gSideStatuses bits.
+// Weather set by a move is the game's TEMPORARY kind.
+const WEATHER_BITS = {
+  raindance: game.weather.RAIN_TEMPORARY,
+  sandstorm: game.weather.SANDSTORM_TEMPORARY,
+  sunnyday: game.weather.SUN_TEMPORARY,
+  hail: game.weather.HAIL_TEMPORARY,
+};
+const SIDE_BITS = {
+  reflect: game.side_status.REFLECT,
+  lightscreen: game.side_status.LIGHTSCREEN,
+  spikes: game.side_status.SPIKES,
+  safeguard: game.side_status.SAFEGUARD,
+  mist: game.side_status.MIST,
+};
+// status2 bits we can carry into Showdown as volatiles. Any other set bit is
+// refused rather than silently dropped.
+const STATUS2_VOLATILES = {[game.status2.FOCUS_ENERGY]: 'focusenergy'};
 
 const reverse = {};
 for (const table of ['species', 'moves', 'items', 'abilities']) {
@@ -92,6 +112,15 @@ function applyOverrides(pokemon, mon) {
       ms.pp = slot.pp;
     }
   });
+  let rest = mon.status2 >>> 0;
+  for (const [bit, volatile] of Object.entries(STATUS2_VOLATILES)) {
+    if (rest & Number(bit)) {
+      pokemon.addVolatile(volatile);
+      rest &= ~Number(bit);
+    }
+  }
+  if (rest) throw new Error(`status2 bits ${rest.toString(16)} not supported by the Showdown adapter`);
+  if (mon.status3) throw new Error('status3 not supported by the Showdown adapter');
   const kind = mon.status.kind;
   pokemon.status = kind ? STATUS[kind] : '';
   pokemon.statusState = {id: pokemon.status, target: pokemon};
@@ -124,6 +153,7 @@ function readMon(pokemon, before) {
       counter: pokemon.status === 'slp' ? (pokemon.statusState.time ?? 0)
         : pokemon.status === 'tox' ? (pokemon.statusState.stage ?? 0) : 0,
     },
+    // Volatiles are not mapped back; status2 keeps its injected value.
     stages: Object.fromEntries(Object.entries(BOOST_KEYS).map(([ours, theirs]) => [ours, pokemon.boosts[theirs]])),
   };
 }
@@ -136,6 +166,9 @@ function seedString(seed) {
 
 function runTurn({state, seed, choices}) {
   if (state.format !== 'singles') throw new Error('only singles');
+  if (state.weather || state.sides.some(s => s.side_status)) {
+    throw new Error('preset weather and side statuses are not supported yet');
+  }
   const battle = new Battle({formatid: FORMAT, seed: seedString(seed)});
   const sides = ['p1', 'p2'];
   state.sides.forEach((side, i) => {
@@ -151,10 +184,12 @@ function runTurn({state, seed, choices}) {
   battle.makeChoices(choices[0], choices[1]);
   const after = state.sides.map((side, i) => ({
     ...side,
+    side_status: Object.keys(battle.sides[i].sideConditions)
+      .reduce((bits, id) => bits | (SIDE_BITS[id] ?? 0), 0),
     party: side.party.map((mon, j) => (j === side.active[0] ? readMon(battle.sides[i].active[0], mon) : mon)),
   }));
   return {
-    state: {...state, sides: after},
+    state: {...state, sides: after, weather: WEATHER_BITS[battle.field.weather] ?? 0},
     // Drop the wall-clock timestamp line so logs replay identically.
     log: battle.log.slice(startLog).filter(l => !l.startsWith('|t:|')),
     seed: battle.prngSeed ?? null,
