@@ -1,0 +1,223 @@
+"""Run one battle turn in FireRed from a golden savestate.
+
+    turn = GameTurn(rom_path)
+    turn.load("local/golden.ss0")
+    turn.inject(state)          # BattleState, singles, battlers 0 and 1
+    turn.seed(0x1234)
+    result = turn.run_turn(player_move_slot=0)
+
+The golden state must sit at the start of a turn: gBattleMainFunc at
+HandleTurnActionSelectionState and the player's controller waiting in
+HandleInputChooseAction. The opponent may already have picked its move by
+then (the game lets the AI choose first), so ``inject`` sends the opponent
+back to "choose an action" and it picks again from the injected moves.
+
+Input is a fixed schedule: the action and move cursors are written directly
+and A is pressed on a fixed cadence until the turn is over, so the same
+seed and state always replay the same frames.
+
+All addresses come from gen3fuzz.symbols.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+from pathlib import Path
+
+from .. import ids
+from ..rom import identify
+from ..state import BattleState, MonState, SideState
+from ..structs import BATTLE_POKEMON_SIZE, POKEMON_SIZE, BattlePokemon, Pokemon
+from ..symbols import Symbols
+from .core import Emulator, EmulatorError
+
+KEY_A = 1 << 0
+
+# src/battle_main.c, enum before HandleTurnActionSelectionState (not in a header).
+STATE_BEFORE_ACTION_CHOSEN = 0
+
+# A is held for PRESS frames, then released for RELEASE frames.
+PRESS, RELEASE = 2, 2
+
+TURN_START = "HandleTurnActionSelectionState"
+PLAYER_WAITING = "HandleInputChooseAction"
+
+PLAYER, OPPONENT = 0, 1  # battler ids in singles
+PARTIES = ("gPlayerParty", "gEnemyParty")
+
+
+@dataclass
+class TurnResult:
+    state: BattleState
+    frames: int
+    outcome: int  # gBattleOutcome; 0 while the battle goes on
+    main_funcs: list[str] = field(default_factory=list)  # distinct, in first-seen order
+
+
+class TurnError(RuntimeError):
+    pass
+
+
+class GameTurn:
+    def __init__(self, rom_path: str | Path, symbols: Symbols | None = None):
+        if symbols is None:
+            revision = identify(Path(rom_path)).revision
+            if revision is None:
+                raise ValueError(f"{rom_path} is not a known clean FireRed dump")
+            symbols = Symbols.load(revision)
+        self.sym = symbols
+        self.emu = Emulator(rom_path)
+
+    def close(self) -> None:
+        self.emu.close()
+
+    def __enter__(self) -> "GameTurn":
+        return self
+
+    def __exit__(self, *exc) -> None:
+        self.close()
+
+    # -- helpers ---------------------------------------------------------
+    def _addr(self, name: str) -> int:
+        return self.sym[name].address
+
+    def _func_name(self, pointer: int) -> str:
+        hit = self.sym.lookup(pointer & ~1)
+        if hit is None:
+            return f"{pointer:#010x}"
+        symbol, offset = hit
+        return symbol.name if offset == 0 else f"{symbol.name}+{offset:#x}"
+
+    def main_func(self) -> str:
+        return self._func_name(self.emu.read32(self._addr("gBattleMainFunc")))
+
+    def controller_func(self, battler: int) -> str:
+        return self._func_name(self.emu.read32(self._addr("gBattlerControllerFuncs") + 4 * battler))
+
+    def battle_type_flags(self) -> int:
+        return self.emu.read32(self._addr("gBattleTypeFlags"))
+
+    def trainer_ai_flags(self) -> int | None:
+        """The opponent trainer's aiFlags from gTrainers, or None in a wild battle."""
+        if not self.battle_type_flags() & ids.game()["battle_type"]["TRAINER"]:
+            return None
+        opponent = self.emu.read16(self._addr("gTrainerBattleOpponent_A"))
+        trainers = self.sym["gTrainers"]
+        # include/battle.h struct Trainer: 0x28 bytes, aiFlags at 0x1C.
+        return self.emu.read32(trainers.address + opponent * 0x28 + 0x1C)
+
+    def _party_addr(self, side: int, slot: int) -> int:
+        return self._addr(PARTIES[side]) + slot * POKEMON_SIZE
+
+    def read_party(self, side: int, slot: int) -> Pokemon:
+        return Pokemon.unpack(self.emu.read(self._party_addr(side, slot), POKEMON_SIZE))
+
+    def read_battler(self, battler: int) -> BattlePokemon:
+        addr = self._addr("gBattleMons") + battler * BATTLE_POKEMON_SIZE
+        return BattlePokemon.unpack(self.emu.read(addr, BATTLE_POKEMON_SIZE))
+
+    # -- setup -----------------------------------------------------------
+    def load(self, path: str | Path) -> None:
+        self.emu.load_state_file(path)
+        self._check_turn_start()
+
+    def _check_turn_start(self) -> None:
+        main, ctrl = self.main_func(), self.controller_func(PLAYER)
+        if main != TURN_START or ctrl != PLAYER_WAITING:
+            raise TurnError(f"not at turn start: main={main}, player controller={ctrl}")
+        if self.emu.read8(self._addr("gBattlersCount")) != 2:
+            raise TurnError("GameTurn only drives singles")
+
+    def seed(self, value: int) -> None:
+        self.emu.write32(self._addr("gRngValue"), value & 0xFFFFFFFF)
+
+    def inject(self, state: BattleState, faint_bench: bool = True) -> None:
+        """Write the active mon of each side into gBattleMons and party slot 0.
+
+        With ``faint_bench`` every other party mon is set to 0 HP, so a
+        faint ends the battle instead of bringing in a replacement.
+        """
+        if state.format != "singles":
+            raise ValueError("GameTurn only drives singles")
+        for side_index, side in enumerate(state.sides):
+            mon = side.party[side.active[0]]
+            battler = side_index  # singles: player 0, opponent 1
+            self.emu.write(self._addr("gBattleMons") + battler * BATTLE_POKEMON_SIZE,
+                           mon.to_battle_pokemon().pack())
+            self.emu.write32(self._addr("gStatuses3") + 4 * battler, mon.status3)
+            self._write_party_slot(side_index, 0, mon)
+            self.emu.write8(self._addr("gBattlerPartyIndexes") + 2 * battler, 0)
+            if faint_bench:
+                for slot in range(1, 6):
+                    p = self.read_party(side_index, slot)
+                    if p.species and p.hp:
+                        p.hp = 0
+                        self.emu.write(self._party_addr(side_index, slot), p.pack())
+            self.emu.write16(self._addr("gSideStatuses") + 2 * side_index, side.side_status)
+        self.emu.write16(self._addr("gBattleWeather"), state.weather)
+        # Let the opponent choose again from the injected moves.
+        self.emu.write8(self._addr("gBattleCommunication") + OPPONENT, STATE_BEFORE_ACTION_CHOSEN)
+
+    def _write_party_slot(self, side: int, slot: int, mon: MonState) -> None:
+        p = self.read_party(side, slot)
+        bp = mon.to_battle_pokemon()
+        p.personality, p.ot_id = bp.personality, bp.ot_id
+        p.species, p.held_item, p.friendship = bp.species, bp.item, bp.friendship
+        p.moves, p.pp, p.pp_bonuses = list(bp.moves), list(bp.pp), bp.pp_bonuses
+        p.evs = list(mon.evs)
+        p.set_ivs(tuple(mon.ivs), ability_num=mon.ability_num)
+        p.status, p.level, p.hp, p.max_hp = bp.status1, bp.level, bp.hp, bp.max_hp
+        p.attack, p.defense, p.speed = bp.attack, bp.defense, bp.speed
+        p.sp_attack, p.sp_defense = bp.sp_attack, bp.sp_defense
+        self.emu.write(self._party_addr(side, slot), p.pack())
+
+    # -- reading state back ----------------------------------------------
+    def read_state(self) -> BattleState:
+        sides = []
+        for side in (PLAYER, OPPONENT):
+            bm = self.read_battler(side)
+            status3 = self.emu.read32(self._addr("gStatuses3") + 4 * side)
+            evs = tuple(self.read_party(side, 0).evs)
+            mon = MonState.from_battle_pokemon(bm, status3=status3, evs=evs)
+            side_status = self.emu.read16(self._addr("gSideStatuses") + 2 * side)
+            sides.append(SideState(party=[mon], active=[0], side_status=side_status))
+        return BattleState(sides=(sides[0], sides[1]),
+                           weather=self.emu.read16(self._addr("gBattleWeather")))
+
+    # -- running ---------------------------------------------------------
+    def run_turn(self, player_move_slot: int = 0, max_frames: int = 3000) -> TurnResult:
+        self._check_turn_start()
+        action_cursor = self._addr("gActionSelectionCursor") + PLAYER
+        move_cursor = self._addr("gMoveSelectionCursor") + PLAYER
+        outcome_addr = self._addr("gBattleOutcome")
+        seen: list[str] = []
+        left_start = False
+        frames = 0
+        while True:
+            if frames >= max_frames:
+                raise TurnError(f"turn not over after {max_frames} frames; main funcs {seen}")
+            main = self.main_func()
+            if main not in seen:
+                seen.append(main)
+            outcome = self.emu.read8(outcome_addr)
+            if outcome:
+                break
+            if main != TURN_START:
+                left_start = True
+            elif left_start:
+                break
+            self.emu.write8(action_cursor, 0)  # FIGHT
+            self.emu.write8(move_cursor, player_move_slot)
+            self.emu.set_keys(KEY_A if frames % (PRESS + RELEASE) < PRESS else 0)
+            self.emu.run_frame()
+            frames += 1
+        self.emu.set_keys(0)
+        if not outcome:
+            # Let the player's controller reach the action menu, without input,
+            # so the end state can start the next turn.
+            while self.controller_func(PLAYER) != PLAYER_WAITING:
+                if frames >= max_frames:
+                    raise TurnError("player controller never returned to action selection")
+                self.emu.run_frame()
+                frames += 1
+        return TurnResult(self.read_state(), frames, outcome, seen)
