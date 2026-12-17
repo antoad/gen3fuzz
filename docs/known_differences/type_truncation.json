@@ -1,0 +1,152 @@
+{
+ "difference": "type_truncation",
+ "seed": 2642744853,
+ "choices": [
+  "move 1",
+  "move 1"
+ ],
+ "state": {
+  "sides": [
+   {
+    "party": [
+     {
+      "species": "PIDGEY",
+      "level": 100,
+      "moves": [
+       {
+        "move": "LOW_KICK",
+        "pp": 11,
+        "pp_ups": 0
+       }
+      ],
+      "hp": 221,
+      "max_hp": 221,
+      "stats": {
+       "atk": 126,
+       "def": 116,
+       "spe": 148,
+       "spa": 106,
+       "spd": 106
+      },
+      "ability": "KEEN_EYE",
+      "types": [
+       "NORMAL",
+       "FLYING"
+      ],
+      "item": "NONE",
+      "personality": 0,
+      "ot_id": 0,
+      "ivs": [
+       31,
+       31,
+       31,
+       31,
+       31,
+       31
+      ],
+      "evs": [
+       0,
+       0,
+       0,
+       0,
+       0,
+       0
+      ],
+      "ability_num": 0,
+      "friendship": 255,
+      "status": {
+       "kind": null,
+       "counter": 0
+      },
+      "stages": {
+       "atk": 0,
+       "def": 0,
+       "spe": 0,
+       "spa": 0,
+       "spd": 0,
+       "acc": 0,
+       "eva": 0
+      },
+      "status2": 0,
+      "status3": 0
+     }
+    ],
+    "active": [
+     0
+    ],
+    "side_status": 0
+   },
+   {
+    "party": [
+     {
+      "species": "JIRACHI",
+      "level": 50,
+      "moves": [
+       {
+        "move": "TACKLE",
+        "pp": 10,
+        "pp_ups": 0
+       }
+      ],
+      "hp": 175,
+      "max_hp": 175,
+      "stats": {
+       "atk": 120,
+       "def": 120,
+       "spe": 120,
+       "spa": 120,
+       "spd": 120
+      },
+      "ability": "SERENE_GRACE",
+      "types": [
+       "STEEL",
+       "PSYCHIC"
+      ],
+      "item": "NONE",
+      "personality": 0,
+      "ot_id": 0,
+      "ivs": [
+       31,
+       31,
+       31,
+       31,
+       31,
+       31
+      ],
+      "evs": [
+       0,
+       0,
+       0,
+       0,
+       0,
+       0
+      ],
+      "ability_num": 0,
+      "friendship": 255,
+      "status": {
+       "kind": null,
+       "counter": 0
+      },
+      "stages": {
+       "atk": 0,
+       "def": 0,
+       "spe": 0,
+       "spa": 0,
+       "spd": 0,
+       "acc": 0,
+       "eva": 0
+      },
+      "status2": 0,
+      "status3": 0
+     }
+    ],
+    "active": [
+     0
+    ],
+    "side_status": 0
+   }
+  ],
+  "weather": 0,
+  "format": "singles"
+ }
+}

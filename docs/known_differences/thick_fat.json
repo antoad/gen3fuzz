@@ -1,0 +1,152 @@
+{
+ "difference": "thick_fat",
+ "seed": 2117492034,
+ "choices": [
+  "move 1",
+  "move 1"
+ ],
+ "state": {
+  "sides": [
+   {
+    "party": [
+     {
+      "species": "SNORLAX",
+      "level": 100,
+      "moves": [
+       {
+        "move": "TACKLE",
+        "pp": 10,
+        "pp_ups": 0
+       }
+      ],
+      "hp": 400,
+      "max_hp": 400,
+      "stats": {
+       "atk": 100,
+       "def": 200,
+       "spa": 100,
+       "spd": 100,
+       "spe": 100
+      },
+      "ability": "THICK_FAT",
+      "types": [
+       "NORMAL",
+       "NORMAL"
+      ],
+      "item": "NONE",
+      "personality": 0,
+      "ot_id": 0,
+      "ivs": [
+       31,
+       31,
+       31,
+       31,
+       31,
+       31
+      ],
+      "evs": [
+       0,
+       0,
+       0,
+       0,
+       0,
+       0
+      ],
+      "ability_num": 0,
+      "friendship": 255,
+      "status": {
+       "kind": null,
+       "counter": 0
+      },
+      "stages": {
+       "atk": 0,
+       "def": 0,
+       "spe": 0,
+       "spa": 0,
+       "spd": 0,
+       "acc": 0,
+       "eva": 0
+      },
+      "status2": 0,
+      "status3": 0
+     }
+    ],
+    "active": [
+     0
+    ],
+    "side_status": 0
+   },
+   {
+    "party": [
+     {
+      "species": "GOLDUCK",
+      "level": 50,
+      "moves": [
+       {
+        "move": "BLIZZARD",
+        "pp": 2,
+        "pp_ups": 0
+       }
+      ],
+      "hp": 152,
+      "max_hp": 152,
+      "stats": {
+       "atk": 131,
+       "def": 90,
+       "spe": 98,
+       "spa": 107,
+       "spd": 100
+      },
+      "ability": "CLOUD_NINE",
+      "types": [
+       "WATER",
+       "WATER"
+      ],
+      "item": "NONE",
+      "personality": 0,
+      "ot_id": 0,
+      "ivs": [
+       24,
+       26,
+       14,
+       17,
+       15,
+       31
+      ],
+      "evs": [
+       0,
+       252,
+       0,
+       0,
+       0,
+       0
+      ],
+      "ability_num": 1,
+      "friendship": 255,
+      "status": {
+       "kind": null,
+       "counter": 0
+      },
+      "stages": {
+       "atk": 0,
+       "def": 0,
+       "spe": 0,
+       "spa": 0,
+       "spd": 0,
+       "acc": 0,
+       "eva": 0
+      },
+      "status2": 0,
+      "status3": 0
+     }
+    ],
+    "active": [
+     0
+    ],
+    "side_status": 0
+   }
+  ],
+  "weather": 0,
+  "format": "singles"
+ }
+}
