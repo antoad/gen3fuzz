@@ -63,10 +63,20 @@ This section is not a complete list of tasks, only including immediate tasks tha
 
 * M1: decode `status2`/`status3` into named volatiles in `gen3fuzz/state.py`.
 * M2: label speed ties, multi-hit, disobedience and the other `exact=False` sites so the fuzzer can include those moves.
-* M3: trace the open mismatch clusters (small HP differences on Revenge, Facade, Weather Ball, Low Kick, Blizzard; Focus Punch under Toxic; an extra Showdown accuracy draw on Dream Eater); widen the mutator to multi-move sets and switching.
+* M3: teach `diff.Runner` the confirmed differences below as known causes (re-run Showdown with the game's rule) so fuzzing surfaces only new ones; widen the mutator to multi-move sets and switching.
 
 ## Completed
 
 * M0: repo skeleton. Python package, `.gitignore` for game files, pinned decomp fetch, symbol loader, generated game and Showdown id tables, `BattlePokemon` and party `Pokemon` codecs verified against the decomp's struct layout, `BattleState` model with JSON round trip, CI running the ROM-free tests and checking the generated Showdown table is current.
 * M1: one-turn round trip. Static libmgba with a cffi shim (no mGBA fork yet); `GameTurn` injects a `BattleState` into the golden FireRed 1.0 savestate, seeds `gRngValue` and runs one turn with fixed input; same seed replays byte-identically. `ShowdownEngine` runs the same turn in `gen3customgame`. 21 cases in `gen3fuzz/cases/m1.py` agree in distribution with Showdown (200 game / 2000 Showdown seeds each, no p < 0.001); per-seed agreement needs the forced RNG of M2.
 * M3: coverage-guided fuzzer (`gen3fuzz/fuzz/`, `tools/fuzz.py`). About 15 turns/s on 14 workers with the RNG tracer and script coverage on. `gRandomTurnNumber` is set from the seed in both engines. Allowlisted (known): the effect-chance `<=` and the game stopping residuals once the battle is decided. Fuzz output goes outside the repo (`--out`): thousands of files in the tree keep git busy.
+* Confirmed game/Showdown differences (decomp vs `pokemon-showdown` gen3 mod), found by M2/M3:
+  - Secondary effects fire on `roll <= chance` (`Cmd_seteffectwithchance`): one point more likely.
+  - Type effectiveness truncates after each type-table entry (`ModulateDmgByType`); Showdown multiplies once. Also shows on Fighting into Steel/Psychic, Rock/Flying, Dark/Flying.
+  - Twineedle rolls its poison once after the hit loop (`BattleScript_MultiHitLoop` then `seteffectwithchance`); Showdown per hit.
+  - Shed Skin cures on `Random() % 3 == 0`; Showdown `randomChance(33, 100)`.
+  - Accuracy stages use the truncated `sAccuracyStageRatios` table on the net stage; Showdown uses exact thirds applied separately.
+  - Revenge, Facade, SmellingSalt (and other `sDMG_MULTIPLIER` users) double the finished base damage in `Cmd_damagecalc`; Showdown doubles base power.
+  - Thick Fat halves the attacker's Sp. Atk with truncation (`CalculateBaseDamage`); Showdown's gen4 mod (inherited by gen3) halves base power.
+  - End-of-turn effects run in this turn's action order (`DoBattlerEndTurnEffects` over `gBattlerByTurnOrder`, so a priority move changes it); Showdown sorts residuals by speed.
+  - Dream Eater on an awake target: the game fails before the accuracy roll, Showdown rolls accuracy first (RNG only).
