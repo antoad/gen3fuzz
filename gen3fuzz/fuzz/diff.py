@@ -21,8 +21,6 @@ import hashlib
 from dataclasses import dataclass, field
 
 from .. import ids
-from ..emu.battle import TurnError
-from ..emu.rngtrace import trace_events
 from ..rngevents import CRIT_FIRST_MOVES, QUICK_CLAW
 from ..state import BattleState
 
@@ -152,6 +150,9 @@ class Runner:
         self.turn.inject(state)
         self.turn.seed(seed)
         self.turn.emu.write16(self.turn.sym["gRandomTurnNumber"].address, self.turn_number(seed))
+        # Imported here so the pure diff helpers work without the compiled emulator (CI).
+        from ..emu.rngtrace import trace_events
+
         return trace_events(self.turn, self.mapper, self.coverage)
 
     def showdown(self, state: BattleState, seed: int, script):
@@ -159,6 +160,8 @@ class Runner:
                                 quick_claw_roll=self.turn_number(seed) < QUICK_CLAW)
 
     def run(self, state: BattleState, seed: int) -> SeedResult:
+        from ..emu.battle import TurnError
+
         r = SeedResult(seed, "ok")
         try:
             result, events, _ = self.game(state, seed)
