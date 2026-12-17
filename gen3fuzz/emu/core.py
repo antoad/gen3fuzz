@@ -126,6 +126,64 @@ class Emulator:
         """r0-r15 (r15 is the pipelined PC); 16 is CPSR."""
         return lib.emu_read_reg(self._h, n)
 
+    def write_reg(self, n: int, value: int) -> None:
+        """Set r0-r14, or r15 to an instruction address (pipeline refilled)."""
+        lib.emu_write_reg(self._h, n, value & 0xFFFFFFFF)
+
+    def call_at(self, trap: int, calls: list[tuple[int, tuple[int, ...]]],
+                max_frames: int = 10) -> list[int]:
+        """Call Thumb functions in the game the next time it reaches ``trap``.
+
+        ``trap`` is a Thumb instruction the game runs in normal (thread) code,
+        such as a function entry its main loop calls every frame. There each
+        ``(function, args)`` is called in turn: r0-r3 set from ``args``, LR
+        pointing back at ``trap``; the call is over when ``trap`` is reached
+        again with the same stack pointer. Registers r0-r15 are then put back
+        and the game carries on from ``trap``. Returns each call's r0.
+        """
+        trap &= ~1
+        results: list[int] = []
+
+        def handler(emu: "Emulator", pc: int) -> None:
+            if len(results) == len(calls):
+                return
+            saved = [self.reg(i) for i in range(15)]
+            for func, args in calls:
+                for i, a in enumerate(args):
+                    self.write_reg(i, a)
+                self.write_reg(14, trap | 1)
+                self.write_reg(15, func & ~1)
+                while not (lib.emu_run_until_break(self._h, self._pc)
+                           and self._pc[0] == trap and self.reg(13) == saved[13]):
+                    pass
+                results.append(self.reg(0))
+            for i, v in enumerate(saved):
+                self.write_reg(i, v)
+            self.write_reg(15, trap)
+
+        self.set_breakpoint(trap, handler)
+        try:
+            for _ in range(max_frames):
+                self.run_frame()
+                if len(results) == len(calls):
+                    break
+        finally:
+            self.clear_breakpoint(trap)
+        if len(results) != len(calls):
+            raise EmulatorError(f"trap {trap:#x} not reached in {max_frames} frames")
+        return results
+
+    def screen(self) -> tuple[int, int, bytes]:
+        """The last frame as (width, height, RGB bytes)."""
+        w, h = 240, 160
+        buf = ffi.new("uint8_t[]", w * h * 4)
+        if not lib.emu_screen(self._h, buf, w * h * 4):
+            raise EmulatorError("screen buffer too small")
+        rgbx = bytes(ffi.buffer(buf))
+        rgb = bytearray(w * h * 3)
+        rgb[0::3], rgb[1::3], rgb[2::3] = rgbx[0::4], rgbx[1::4], rgbx[2::4]
+        return w, h, bytes(rgb)
+
     @property
     def frame(self) -> int:
         return lib.emu_frame_counter(self._h)

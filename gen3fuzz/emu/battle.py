@@ -27,7 +27,7 @@ from pathlib import Path
 from .. import ids
 from ..rom import identify
 from ..state import BattleState, MonState, SideState
-from ..structs import BATTLE_POKEMON_SIZE, POKEMON_SIZE, BattlePokemon, Pokemon
+from ..structs import BATTLE_POKEMON_SIZE, POKEMON_NAME_LENGTH, POKEMON_SIZE, BattlePokemon, Pokemon
 from ..symbols import Symbols
 from .core import Emulator, EmulatorError
 
@@ -45,6 +45,7 @@ PLAYER_WAITING = "HandleInputChooseAction"
 
 PLAYER, OPPONENT = 0, 1  # battler ids in singles
 PARTIES = ("gPlayerParty", "gEnemyParty")
+HEALTHBOX_ALL = 0  # include/battle_interface.h
 
 
 @dataclass
@@ -209,7 +210,76 @@ class GameTurn:
         return BattleState(sides=(sides[0], sides[1]),
                            weather=self.emu.read16(self._addr("gBattleWeather")))
 
+    def refresh_display(self) -> None:
+        """Show the injected mons on screen, for a savestate a person loads.
+
+        ``inject`` writes memory only, so the screen still shows the golden
+        state's mons. This names each mon after its species (gBattleMons and
+        party slot 0; battle text uses the name, so the turn's timing and
+        draws can change) and calls the game's own LoadBattleMonGfxAndAnimate
+        and UpdateHealthboxAttribute (HEALTHBOX_ALL) for each battler at the
+        start of BattleMainCB2 (one frame).
+        """
+        names = self._addr("gSpeciesNames")
+        for battler in (PLAYER, OPPONENT):
+            bm = self.read_battler(battler)
+            name = self.emu.read(names + bm.species * (POKEMON_NAME_LENGTH + 1), POKEMON_NAME_LENGTH + 1)
+            bm.nickname = name
+            self.emu.write(self._addr("gBattleMons") + battler * BATTLE_POKEMON_SIZE, bm.pack())
+            p = self.read_party(battler, 0)
+            p.nickname = name[:POKEMON_NAME_LENGTH]
+            self.emu.write(self._party_addr(battler, 0), p.pack())
+        update = self.sym["UpdateHealthboxAttribute"].address
+        load = self.sym["LoadBattleMonGfxAndAnimate"].address
+        calls = []
+        for battler in (PLAYER, OPPONENT):
+            box = self.emu.read8(self._addr("gHealthboxSpriteIds") + battler)
+            sprite = self.emu.read8(self._addr("gBattlerSpriteIds") + battler)
+            calls.append((load, (battler, 1, sprite)))
+            calls.append((update, (box, self._party_addr(battler, 0), HEALTHBOX_ALL)))
+        self.emu.call_at(self.sym["BattleMainCB2"].address, calls)
+
     # -- running ---------------------------------------------------------
+    def run_to_commit(self, player_move_slot: int = 0, max_frames: int = 600) -> int:
+        """Choose the move with run_turn's inputs and stop once both actions
+        are locked in (gBattleMainFunc leaves HandleTurnActionSelectionState).
+
+        Returns the frames run. Continuing with run_turn's cadence (A held for
+        PRESS frames of every PRESS + RELEASE, counted from this method's first
+        frame) replays run_turn exactly. From here on the game needs a button
+        only where a message waits for one (a faint message, for instance).
+        """
+        self._check_turn_start()
+        action_cursor = self._addr("gActionSelectionCursor") + PLAYER
+        move_cursor = self._addr("gMoveSelectionCursor") + PLAYER
+        self.emu.write8(self._addr("gBattleResults") + TURN_COUNTER_OFFSET, 0)
+        frames = 0
+        while self.main_func() == TURN_START:
+            if frames >= max_frames:
+                raise TurnError(f"actions not chosen after {max_frames} frames")
+            self.emu.write8(action_cursor, 0)  # FIGHT
+            self.emu.write8(move_cursor, player_move_slot)
+            self.emu.set_keys(KEY_A if frames % (PRESS + RELEASE) < PRESS else 0)
+            self.emu.run_frame()
+            frames += 1
+        self.emu.set_keys(0)
+        return frames
+
+    def finish_turn(self, period: int, phase: int = 0, max_frames: int = 4000) -> TurnResult:
+        """From a committed turn, press A for PRESS frames every ``period``
+        frames (from ``phase``) until the turn or the battle is over."""
+        counter_addr = self._addr("gBattleResults") + TURN_COUNTER_OFFSET
+        outcome_addr = self._addr("gBattleOutcome")
+        frames = 0
+        while not (self.emu.read8(outcome_addr) or self.emu.read8(counter_addr)):
+            if frames >= max_frames:
+                raise TurnError(f"turn not over after {max_frames} frames")
+            self.emu.set_keys(KEY_A if (frames + phase) % period < PRESS else 0)
+            self.emu.run_frame()
+            frames += 1
+        self.emu.set_keys(0)
+        return TurnResult(self.read_state(), frames, self.emu.read8(outcome_addr))
+
     def run_turn(self, player_move_slot: int = 0, max_frames: int = 3000) -> TurnResult:
         self._check_turn_start()
         action_cursor = self._addr("gActionSelectionCursor") + PLAYER
