@@ -31,6 +31,8 @@ TABLES = {
     "weather": ("battle.h", "B_WEATHER_", set()),
     "battle_type": ("battle.h", "BATTLE_TYPE_", set()),
     "battle_outcome": ("battle.h", "B_OUTCOME_", set()),
+    "move_effect": ("battle_move_effects.h", "EFFECT_", set()),
+    "hold_effect": ("hold_effects.h", "HOLD_EFFECT_", set()),
 }
 
 # Defines that are counts or ranges, not identities.

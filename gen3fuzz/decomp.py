@@ -39,6 +39,8 @@ SOURCE_FILES = [
     "include/constants/abilities.h",
     "include/constants/pokemon.h",
     "include/constants/battle.h",
+    "include/constants/battle_move_effects.h",
+    "include/constants/hold_effects.h",
 ]
 
 ROOT = Path(__file__).resolve().parent.parent

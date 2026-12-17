@@ -91,13 +91,19 @@ class RngTracer:
         return Counter(c.function for c in self.calls)
 
 
-def trace_events(turn: GameTurn, mapper=None, **run_args):
-    """Run one turn under the tracer and return (TurnResult, EventList, tracer)."""
+def trace_events(turn: GameTurn, mapper=None, coverage=None, **run_args):
+    """Run one turn under the tracer and return (TurnResult, EventList, tracer).
+
+    With ``coverage`` (an emu.coverage.ScriptCoverage) the executed battle
+    script commands are recorded in it as well.
+    """
     from ..rngevents import EventMapper
 
     if mapper is None:
         mapper = EventMapper(turn.sym, turn.emu.read)
     capture = lambda emu: mapper.context(emu.read8, emu.read16)
-    with RngTracer(turn, capture=capture) as tracer:
+    with RngTracer(turn, capture=capture, verify=False) as tracer:
+        if coverage is not None:
+            coverage.install(turn.emu)
         result = turn.run_turn(**run_args)
     return result, mapper.to_events(tracer.calls, tracer.contexts), tracer

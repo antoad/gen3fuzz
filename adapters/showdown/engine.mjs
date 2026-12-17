@@ -7,7 +7,8 @@
 //           {"id": any, "ok": false, "error": "..."}
 // {"cmd": "version"} answers with the pinned pokemon-showdown version.
 //
-// Scripted mode: add "script": [{"label": "accuracy", "raw": 50154}, ...] (the
+// Scripted mode: add "script": [{"label": "accuracy", "raw": 50154,
+// "battler": 0, "move": "tackle"}, ...] (battler and move optional) (the
 // game's battle draws, gen3fuzz/rngevents.py). Every draw Showdown makes
 // during the turn is labelled from its call site (see classify) and, when
 // the script still holds an unused event with that label, answered from the
@@ -106,6 +107,12 @@ function toSet(mon) {
 }
 
 function applyOverrides(pokemon, mon) {
+  // The case's mons are already on the field: undo what their switch-in did
+  // in Showdown (Trace copying an ability, Intimidate's drop is reset below
+  // with the boosts; weather from Drizzle etc. is cleared in runTurn).
+  const ability = sdId('abilities', mon.ability);
+  pokemon.baseAbility = pokemon.ability = ability;
+  pokemon.abilityState = {id: ability, target: pokemon};
   pokemon.maxhp = mon.max_hp;
   pokemon.baseMaxhp = mon.max_hp;
   pokemon.hp = mon.hp;
@@ -172,7 +179,7 @@ function seedString(seed) {
   throw new Error(`bad seed ${seed}`);
 }
 
-function runTurn({state, seed, choices, script}) {
+function runTurn({state, seed, choices, script, quick_claw_roll: quickClaw}) {
   if (state.format !== 'singles') throw new Error('only singles');
   if (state.weather || state.sides.some(s => s.side_status)) {
     throw new Error('preset weather and side statuses are not supported yet');
@@ -188,9 +195,16 @@ function runTurn({state, seed, choices, script}) {
     const active = battle.sides[i].active[0];
     applyOverrides(active, side.party[side.active[0]]);
   });
+  if (battle.field.weather) battle.field.clearWeather();
+  for (const side of battle.sides) {
+    for (const id of Object.keys(side.sideConditions)) side.removeSideCondition(id);
+  }
   const startLog = battle.log.length;
   let scripted = null;
   if (script) battle.prng = scripted = new ScriptedPRNG(battle.prng, battle, script);
+  // This turn's Quick Claw roll was made at the end of the previous turn (the
+  // game's gRandomTurnNumber); the caller sets both.
+  if (quickClaw != null) battle.quickClawRoll = !!quickClaw;
   battle.makeChoices(choices[0], choices[1]);
   const after = state.sides.map((side, i) => ({
     ...side,
@@ -207,6 +221,14 @@ function runTurn({state, seed, choices, script}) {
     winner: battle.ended ? battle.winner : null,
     ...(scripted ? {draws: scripted.draws, unused: scripted.script.filter(e => !e.used).map(e => e.label)} : {}),
   };
+}
+
+// Game move names -> whether Showdown's gen 3 move rolls a secondary chance.
+function moveInfo(names) {
+  return Object.fromEntries(names.map(name => {
+    const move = dex.moves.get(sdId('moves', name));
+    return [name, {secondary: !!(move.secondary || move.secondaries)}];
+  }));
 }
 
 // -- scripted PRNG ---------------------------------------------------------
@@ -231,6 +253,28 @@ const EFFECT_LABELS = {
   'quickclaw/FractionalPriority': 'quick_claw',
 };
 
+// durationCallback runs outside any event, so battle.effect does not name the
+// condition: record which volatile or status is being added. (Conditions are
+// frozen, so the callbacks themselves cannot be wrapped.)
+let durationOf = null;
+const DURATION_LABELS = {partiallytrapped: 'wrap_turns', encore: 'encore_turns', disable: 'disable_turns'};
+for (const method of ['addVolatile', 'setStatus']) {
+  const inner = ps.Pokemon?.prototype?.[method] ?? null;
+  if (!inner) continue;
+  ps.Pokemon.prototype[method] = function (status, ...rest) {
+    const prev = durationOf;
+    durationOf = typeof status === 'string' ? status : status?.id;
+    try { return inner.call(this, status, ...rest); } finally { durationOf = prev; }
+  };
+}
+
+// Draws with no game counterpart whose result does not matter: answered by
+// the seeded PRNG and left out of the comparison.
+//  self_drop: battle-actions selfDrops rolls random(100) for a move's `self`
+//    boosts (Overheat, Superpower) even with no chance; the game applies
+//    them with no draw.
+const NOOP_LABELS = new Set(['self_drop']);
+
 function stackNames() {
   const old = Error.stackTraceLimit;
   Error.stackTraceLimit = 40;
@@ -238,6 +282,8 @@ function stackNames() {
   Error.stackTraceLimit = old;
   return stack.split('\n').slice(1).map(l => (l.match(/at (?:[\w$]+\.)*([\w$<>]+) /) || [])[1] || '');
 }
+
+const secondaryDraws = new WeakMap();
 
 function classify(battle, call) {
   const names = stackNames();
@@ -247,7 +293,22 @@ function classify(battle, call) {
   if (has('randomizer')) return 'damage_roll';
   const key = `${battle.effect?.id}/${battle.event?.id}`;
   if (EFFECT_LABELS[key]) return EFFECT_LABELS[key];
-  if (has('secondaries') || has('selfDrops')) return 'effect_chance';
+  if (durationOf && has('durationCallback')) return DURATION_LABELS[durationOf] ?? `duration:${durationOf}`;
+
+  if (has('selfDrops') && !has('secondaries')) return 'self_drop';
+  if (has('secondaries')) {
+    // secondaries() draws random(100) once per entry, in order. Gen 3 King's
+    // Rock (mods/gen3/items.js) appends {chance: 10, volatileStatus: 'flinch'}
+    // after the move's own entries; the game rolls it in ItemBattleEffects.
+    const move = battle.activeMove;
+    if (move?.secondaries?.length) {
+      const own = dex.moves.get(move.id).secondaries?.length || 0;
+      const seen = secondaryDraws.get(move) || 0;
+      secondaryDraws.set(move, seen + 1);
+      if (seen % move.secondaries.length >= own) return 'kings_rock';
+    }
+    return 'effect_chance';
+  }
   if (has('getDamage') && call === 'randomChance') return 'crit';
   if ((has('tryMoveHit') || has('hitStepAccuracy')) && call === 'randomChance') return 'accuracy';
   const top = names.find(n => !['stackNames', 'classify', 'draw', 'random', 'randomChance',
@@ -261,9 +322,13 @@ function classify(battle, call) {
 // "Random() % d" (accuracy roll, damage roll, crit, para, thaw, 1/3
 // abilities, effect chance, turn counts: & 3 == % 4).
 const ANSWER_OVERRIDES = {
-  // AtkCanceller_UnableToUseMove: "if (Random() & 1)" -> hits itself / immobile.
+  // AtkCanceller_UnableToUseMove: "if (Random() & 1)" lets the move go ahead.
+  // Showdown's randomChance(1, 2) means "acts" for confusion (gen4 mod
+  // conditions.js) but "immobilized" for Attract (moves.js attract.onBeforeMove).
   confusion_self_hit: (raw, call) => call === 'randomChance' ? (raw & 1) === 1 : null,
-  attract_immobile: (raw, call) => call === 'randomChance' ? (raw & 1) === 1 : null,
+  attract_immobile: (raw, call) => call === 'randomChance' ? (raw & 1) === 0 : null,
+  // Shed Skin: the game cures on Random() % 3 == 0; Showdown asks randomChance(33, 100).
+  shed_skin: (raw, call) => call === 'randomChance' ? raw % 3 === 0 : null,
   // GetWhoStrikesFirst: gRandomTurnNumber < 0xFFFF * 20 / 100 (Quick Claw's param).
   turn_number: (raw, call, args) => call === 'randomChance'
     ? raw < Math.floor(0xFFFF * Math.round(100 * args[0] / args[1]) / 100) : null,
@@ -297,13 +362,22 @@ class ScriptedPRNG {
   clone() { return this.base.clone(); }
   draw(call, args, fallback) {
     const label = classify(this.battle, call);
-    const index = this.script.findIndex(e => !e.used && e.label === label);
+    // Entries may name the attacker (side index) and move; then only a draw
+    // made while that side is using that move takes them, so an extra draw
+    // (Showdown rolling accuracy before an immunity) cannot steal the next
+    // move's event.
+    const battler = this.battle.activePokemon?.side?.n ?? null;
+    const move = this.battle.activeMove?.id ?? null;
+    const fits = e => !e.used && e.label === label
+      && (e.battler == null || battler == null || e.battler === battler)
+      && (e.move == null || move == null || e.move === move);
+    const index = NOOP_LABELS.has(label) ? -1 : this.script.findIndex(fits);
     let result = null;
     if (index >= 0) result = answer(label, this.script[index].raw, call, args);
     const scripted = result !== null;
     if (scripted) this.script[index].used = true;
     else result = fallback();
-    this.draws.push({label, call, args: args.filter(a => typeof a !== 'object'), result: typeof result === 'object' ? null : result,
+    this.draws.push({label, noop: NOOP_LABELS.has(label), battler, move, call, args: args.filter(a => typeof a !== 'object'), result: typeof result === "object" || result === undefined ? null : result,
       scripted, index: scripted ? index : null});
     return result;
   }
@@ -327,6 +401,7 @@ rl.on('line', line => {
   try {
     if (req.cmd === 'version') res = {ok: true, version, format: FORMAT};
     else if (req.cmd === 'run_turn') res = {ok: true, ...runTurn(req)};
+    else if (req.cmd === 'move_info') res = {ok: true, moves: moveInfo(req.moves)};
     else throw new Error(`unknown cmd ${req.cmd}`);
   } catch (e) {
     res = {ok: false, error: e.stack || String(e)};

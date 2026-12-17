@@ -40,6 +40,7 @@ STATE_BEFORE_ACTION_CHOSEN = 0
 PRESS, RELEASE = 2, 2
 
 TURN_START = "HandleTurnActionSelectionState"
+TURN_COUNTER_OFFSET = 0x13
 PLAYER_WAITING = "HandleInputChooseAction"
 
 PLAYER, OPPONENT = 0, 1  # battler ids in singles
@@ -182,12 +183,25 @@ class GameTurn:
         self.emu.write(self._party_addr(side, slot), p.pack())
 
     # -- reading state back ----------------------------------------------
+    def _read_party_settled(self, side: int, slot: int, frames: int = 8) -> Pokemon:
+        """Read a party mon, waiting out a frame that ended mid GetMonData.
+
+        GetMonData/SetMonData decrypt the struct in place and encrypt it again;
+        a frame can end in between, leaving a checksum that does not match.
+        """
+        for _ in range(frames):
+            try:
+                return self.read_party(side, slot)
+            except ValueError:
+                self.emu.run_frame()
+        return self.read_party(side, slot)
+
     def read_state(self) -> BattleState:
         sides = []
         for side in (PLAYER, OPPONENT):
             bm = self.read_battler(side)
             status3 = self.emu.read32(self._addr("gStatuses3") + 4 * side)
-            evs = tuple(self.read_party(side, 0).evs)
+            evs = tuple(self._read_party_settled(side, 0).evs)
             mon = MonState.from_battle_pokemon(bm, status3=status3, evs=evs)
             side_status = self.emu.read16(self._addr("gSideStatuses") + 2 * side)
             sides.append(SideState(party=[mon], active=[0], side_status=side_status))
@@ -200,8 +214,13 @@ class GameTurn:
         action_cursor = self._addr("gActionSelectionCursor") + PLAYER
         move_cursor = self._addr("gMoveSelectionCursor") + PLAYER
         outcome_addr = self._addr("gBattleOutcome")
+        # gBattleResults.battleTurnCounter (include/battle.h): BattleTurnPassed
+        # increments it once the end-of-turn effects are done. Waiting for the
+        # main function to come back to action selection is not enough: after
+        # a recharge or a locked move (Ice Ball) the next turn runs at once.
+        counter_addr = self._addr("gBattleResults") + TURN_COUNTER_OFFSET
+        self.emu.write8(counter_addr, 0)
         seen: list[str] = []
-        left_start = False
         frames = 0
         while True:
             if frames >= max_frames:
@@ -210,11 +229,7 @@ class GameTurn:
             if main not in seen:
                 seen.append(main)
             outcome = self.emu.read8(outcome_addr)
-            if outcome:
-                break
-            if main != TURN_START:
-                left_start = True
-            elif left_start:
+            if outcome or self.emu.read8(counter_addr):
                 break
             self.emu.write8(action_cursor, 0)  # FIGHT
             self.emu.write8(move_cursor, player_move_slot)
@@ -225,9 +240,12 @@ class GameTurn:
         if not outcome:
             # Let the player's controller reach the action menu, without input,
             # so the end state can start the next turn.
+            # Stop early if the next turn starts on its own (recharge, Ice Ball).
             while self.controller_func(PLAYER) != PLAYER_WAITING:
                 if frames >= max_frames:
                     raise TurnError("player controller never returned to action selection")
+                if self.main_func() not in (TURN_START, "BattleTurnPassed"):
+                    break
                 self.emu.run_frame()
                 frames += 1
         return TurnResult(self.read_state(), frames, outcome, seen)

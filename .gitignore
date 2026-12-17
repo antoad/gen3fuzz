@@ -24,3 +24,6 @@ node_modules/
 # Compiled cffi extension (python gen3fuzz/emu/_build.py)
 gen3fuzz/emu/_mgba*.pyd
 gen3fuzz/emu/_mgba*.so
+
+# Fuzzer output (python tools/fuzz.py)
+findings/

@@ -22,7 +22,11 @@ Known asymmetries between the game and Showdown, applied by ``normalize``:
 | game draw                           | Showdown                        | handling                        |
 |-------------------------------------|---------------------------------|---------------------------------|
 | effect_chance for a move with no    | no draw (no ``secondary``)      | game draw dropped               |
-|   secondary effect (Tackle)         |                                 |                                 |
+|   secondary effect (Tackle), or one |                                 |                                 |
+|   Showdown models without a         |                                 |                                 |
+|   secondary (Pay Day, Covet, Wrap)  |                                 |                                 |
+| none                                | selfDrops' random(100) for      | Showdown draw ignored (noop)    |
+|   (Overheat's self drop is certain) |   ``self`` boosts               |                                 |
 | turn_number (BattleTurnPassed): one | endTurn's gen 3 quickClawRoll,  | same label; Showdown is told    |
 |   u16 per turn, read by Quick Claw  |   randomChance(1, 5)            |   raw < 0xFFFF * 20 / 100       |
 |   next turn                         |                                 |                                 |
@@ -92,9 +96,10 @@ SITES: dict[str, list[Site]] = {
     "DoBattlerEndTurnEffects": [Site("sleep_turns", "active", lambda r: f"turns={(r & 3) + 2}")],
     "AtkCanceller_UnableToUseMove": [
         Site("thaw", "attacker", _chance(1, 5, "thaw", "stays frozen")),
-        Site("confusion_self_hit", "attacker", lambda r: "hits itself" if r & 1 else "acts"),
+        # "if (Random() & 1)" takes the branch that lets the move go ahead.
+        Site("confusion_self_hit", "attacker", lambda r: "acts" if r & 1 else "hits itself"),
         Site("full_para", "attacker", _chance(1, 4, "fully paralyzed", "acts")),
-        Site("attract_immobile", "attacker", lambda r: "immobilized" if r & 1 else "acts"),
+        Site("attract_immobile", "attacker", lambda r: "acts" if r & 1 else "immobilized"),
     ],
     "AbilityBattleEffects": [
         Site("shed_skin", "active", _chance(1, 3, "cured", "not cured")),
@@ -274,13 +279,20 @@ class EventMapper:
             ))
         return out
 
-    def normalize(self, events: list[RngEvent]) -> list[RngEvent]:
-        """Drop game draws Showdown has no counterpart for (see module docstring)."""
+    def normalize(self, events: list[RngEvent], has_secondary=None) -> list[RngEvent]:
+        """Drop game draws Showdown has no counterpart for (see module docstring).
+
+        ``has_secondary(move_id)``: whether Showdown's move rolls a secondary
+        chance (ShowdownEngine.move_info). Without it, only moves with a zero
+        chance in the game's table lose their effect_chance draw.
+        """
         kept: list[RngEvent] = []
         for e in events:
             if e.label in DROPPED_LABELS:
                 continue
-            if e.label == "effect_chance" and self.secondary_chance(e.move) == 0:
+            if e.label == "effect_chance" and (
+                    self.secondary_chance(e.move) == 0
+                    or (has_secondary is not None and not has_secondary(e.move))):
                 continue
             if (e.label == "accuracy" and e.move in CRIT_FIRST_MOVES and len(kept) >= 2
                     and [k.label for k in kept[-2:]] == ["crit", "damage_roll"]
