@@ -86,4 +86,5 @@ This section is not a complete list of tasks, only including immediate tasks tha
   - A flinched Focus Punch uses no PP in the game; Showdown's focuspunch volatile blocks flinch, so it loses focus and spends PP.
   - Shell Bell heals from damage dealt to a Substitute in the game, not in Showdown.
   - Jump Kick / High Jump Kick crash damage never crits in the game; Showdown's onMoveFail getDamage can crit.
+  - A pinch stat berry (Liechi, Ganlon, Salac, Petaya, Apicot) is not eaten while its stat is at +6 in the game (`TRY_EAT_STAT_UP_BERRY`); Showdown eats it anyway.
   - On a speed tie, end-of-turn effects run per battler in the game but per effect in Showdown (all poison before any trapping damage).

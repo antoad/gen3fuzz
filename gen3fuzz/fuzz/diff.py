@@ -241,6 +241,7 @@ class Runner:
         known = (self.battle_end_residual(result, res)
                  or self.focus_punch_flinch(state, game, result.state, res)
                  or self.shell_bell_substitute(state, result.state, res)
+                 or self.stat_berry_max_stage(state, result.state, res)
                  or self.known_cause(state, seed, game, layer, result.state, res))
         if known:
             return dataclasses.replace(r, outcome="known", reason=known)
@@ -471,8 +472,35 @@ class Runner:
         side = "PO".index(diff[0][0][0])
         if state.sides[side].party[0].item != "SHELL_BELL":
             return ""
-        hit_sub = any(line.startswith("|-activate|") and "Substitute|[damage]" in line for line in res.log)
+        # A hit the substitute survives logs -activate; one that breaks it, -end.
+        hit_sub = any((line.startswith("|-activate|") and "Substitute|[damage]" in line)
+                      or (line.startswith("|-end|") and line.endswith("|Substitute")) for line in res.log)
         return "~shell_bell_substitute" if hit_sub else ""
+
+    STAT_BERRY_STATS = {"ATTACK_UP": "atk", "DEFENSE_UP": "def", "SPEED_UP": "spe",
+                        "SP_ATTACK_UP": "spa", "SP_DEFENSE_UP": "spd"}
+
+    def stat_berry_max_stage(self, state, game_end, res) -> str:
+        """Pinch stat berry (Liechi, Ganlon, Salac, Petaya, Apicot) at +6.
+
+        TRY_EAT_STAT_UP_BERRY (battle_util.c) eats the berry only while the
+        stat is below MAX_STAT_STAGE, so at +6 the game keeps it. Showdown's
+        gen 3 berries (onResidual in mods/gen3/items.js) eat it at the HP
+        threshold whatever the stage, and the boost does nothing. Matched when
+        the only difference is that berry, still held in the game, eaten in the
+        Showdown log, with the game's stat at +6.
+        """
+        diff = end_diff(game_end, res.state)
+        if len(diff) != 1 or not diff[0][0].endswith(".item") or diff[0][2] != "NONE":
+            return ""
+        side = "PO".index(diff[0][0][0])
+        mon = game_end.sides[side].party[0]
+        item = self.data.items.get(mon.item)
+        stat = self.STAT_BERRY_STATS.get(item.hold_effect) if item else None
+        if stat is None or mon.stages[stat] != 6:
+            return ""
+        eaten = any(line.startswith(f"|-enditem|p{side + 1}a: ") and line.endswith("|[eat]") for line in res.log)
+        return "stat_berry_max_stage" if eaten else ""
 
     def focus_punch_flinch(self, state, game, game_end, res) -> str:
         """Focus Punch user flinched: the game uses no PP, Showdown does.
