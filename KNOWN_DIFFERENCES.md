@@ -1,0 +1,77 @@
+# Known differences: FireRed (USA 1.0) vs Pokémon Showdown `gen3`
+
+These are differences the fuzzer found and that were then checked in both sources. The game side is the pret/pokefirered decompilation pinned in `gen3fuzz/decomp.py`. The Showdown side is the `pokemon-showdown` npm package pinned in `adapters/showdown`. Each difference has a one-turn case in `docs/known_differences/`.
+
+## Reproducing
+
+You need the setup from `docs/emulator.md`:
+
+- the built emulator shim;
+- `local/` holding the ROM and the golden savestate `golden.ss0`;
+- Node, for the Showdown adapter.
+
+Then run:
+
+```
+python tools/replay.py docs/known_differences/<name>.json
+```
+
+Each case file holds a `BattleState` (player = side 0, opponent = side 1, one move each), the `choices`, and a `seed`.
+
+**How a replay works.**
+
+- The seed is the turn's starting `gRngValue`. `gRandomTurnNumber` (the Quick Claw roll) is derived from the seed.
+- The game runs the turn from the golden savestate with that state injected, and every `Random()` call is traced.
+- Showdown then runs the same turn, and each of its random draws is answered with the game's value for the same event.
+
+**What the replay prints.**
+
+- Both draw lists and the Showdown log.
+- The end-state fields that differ.
+- The runner's verdict:
+  - `known <cause>`: the runner recognised this difference.
+  - A `~` before the cause (as in `known ~thick_fat`): the cause is inferred from a small HP gap, not proven by a re-run; see "How the fuzzer handles these" below.
+  - `mismatch`: an unexplained difference.
+
+Pass `--seed N` to try other seeds on the same state.
+
+## The differences
+
+| # | Case file | Game (decomp) | Showdown | Example (game vs Showdown) |
+|---|---|---|---|---|
+| 1 | `effect_chance_le` | A secondary effect fires when `Random() % 100 + 1 <= chance`, in `Cmd_seteffectwithchance` (`battle_script_commands.c`). That is one point more likely than the stated chance. | `random(100) < chance` in `secondaries()`. | Goldduck's Blizzard (10% freeze), effect roll 10 (the 10th of 100): Snorlax freezes in the game; in Showdown the 0-based value 10 is not below 10, so no freeze. |
+| 2 | `type_truncation` | `ModulateDmgByType` applies each matching `gTypeEffectiveness` entry in table order, truncating `dmg * mult / 10` after each one. | One combined multiplier. | Low Kick (Fighting) into Jirachi (Steel/Psychic): 17 damage vs 18. Also seen with Fighting into Rock/Flying and Dark/Flying, and Water into Relicanth (70 vs 71). |
+| 3 | `twineedle_single_roll` | `BattleScript_EffectTwineedle` runs `BattleScript_MultiHitLoop`, then a single `seteffectwithchance` (`data/battle_scripts_1.s`). Poison is rolled once, after both hits. | The 20% poison chance is rolled on each hit. | Effect draws 32 then 11: the game rolls once with 32, no poison; Showdown poisons on the second hit's roll of 11. |
+| 4 | `shed_skin` | `Random() % 3 == 0` (1/3), in `AbilityBattleEffects`, `ABILITY_SHED_SKIN` (`battle_util.c`). | `randomChance(33, 100)`. | The probabilities are 33.3% vs 33%. The adapter answers with the game's rule, so the replay matches. Look at the `shed_skin` line in both draw lists. |
+| 5 | `accuracy_stages` | `Cmd_accuracycheck` combines the stages into one net stage (accuracy + 6 − evasion, clamped to 0..12). It then truncates `accuracy * ratio` using `sAccuracyStageRatios`: 33, 36, 43, 50, 60, 75, 100, 133, 166, 200, 233, 266, 300 (/100). A hit needs `Random() % 100 + 1 <= threshold`. | `mods/gen3/scripts.js` applies accuracy and evasion separately with exact thirds `[1, 4/3, 5/3, 2, 7/3, 8/3, 3]` and keeps the fraction. | Tackle (95) into +5 evasion: the game needs 34 or less; Showdown needs under 35.625. Roll 35 misses in the game and hits in Showdown. |
+| 6 | `dmg_multiplier` | Revenge (`doubledamagedealtifdamaged`), Facade and SmellingSalt (`setbyte sDMG_MULTIPLIER, 2`) double the finished base damage, +2 included, in `Cmd_damagecalc`: `* gBattleScripting.dmgMultiplier`. | Doubles base power (Revenge `basePowerCallback`, Facade `onBasePower`). | Revenge after being hit: 55 damage vs 51 (Snorlax 400 → 345 vs 349). Other `sDMG_MULTIPLIER` users likely differ the same way: Gust, Twister, Earthquake, Surf, Whirlpool, Stomp and Pursuit in their special cases. Not checked. |
+| 7 | `thick_fat` | `CalculateBaseDamage` (`pokemon.c`) halves the attacker's Sp. Atk for Fire and Ice moves, truncating: `spAttack /= 2`. | `mods/gen4/abilities.js`, which gen3 inherits, halves base power (`onSourceBasePower`). | Blizzard into Thick Fat Snorlax: 25 damage vs 26 (Sp. Atk 107 → 53 vs base power 120 → 60). |
+| 8 | `residual_order` | End-of-turn effects run in this turn's action order: `DoBattlerEndTurnEffects` walks `gBattlerByTurnOrder`, which includes move priority. | Residual effects are ordered by speed. | Faster Rattata uses Focus Punch (−3) at 99 HP with Toxic counter 8, against poisoned Meowth. The game poisons Meowth first (200 → 175), then Rattata faints. In Showdown Rattata goes first, faints, and Meowth takes nothing. |
+| 9 | `battle_end_residual` | `BattleTurnPassed` stops the end-of-turn effects once `gBattleOutcome` is set. A weather or residual loop stops at `checkteamslost`. | Every residual handler runs, then the winner is checked. | Makuhita at 1 HP sets Sandstorm and faints to it. Pelipper takes no chip in the game (261) and 16 in Showdown (245). |
+| 10 | `dream_eater_accuracy` | Dream Eater on an awake target fails before the accuracy check. | Rolls accuracy (a 100/100 roll that always passes), then fails. | This changes only the random draws, never the end state: Showdown draws one extra value. The 1 HP gap in this case file is difference 2 (Sky Uppercut into Dark/Flying). |
+
+## How the fuzzer handles these
+
+`gen3fuzz/fuzz/diff.py` `Runner.known_cause` handles them in three ways.
+
+**Proven by re-run.** The runner re-runs Showdown on the same draws with the game's rule applied. It reports the cause only if the end states then agree.
+
+- **#1 effect chance:** a roll exactly equal to the chance is moved down by one.
+- **#5 accuracy stages:** the game's threshold is computed (including Compound Eyes, Hustle and BrightPowder), and Showdown's accuracy roll is forced to the game's hit or miss.
+- **#3 Twineedle:** Showdown's extra per-hit poison rolls are answered "does not fire".
+
+**Handled in the adapter or log.**
+
+- **#4 Shed Skin:** the adapter (`adapters/showdown/engine.mjs`) answers Showdown's roll with the game's rule.
+- **#9 battle-end residual:** recognised from the Showdown log, by residual damage after the battle was decided.
+
+**Attributed, reported with a `~` prefix.** These come from Showdown's damage formula, so the runner can't re-run them. It names #6, #7 and #2 only when nothing but HP differs, by at most `HP_SLACK` (4), on the side hit by a move the cause applies to. It names #8 when there is residual damage and priority let the slower Pokémon act first.
+
+#10 is not attributed. It only changes the draws, so these turns count as `draw_diff`.
+
+## Not Showdown bugs
+
+These are behaviours the harness works around, because they are not differences in battle mechanics.
+
+- **Item theft.** In a regular trainer battle the opponent cannot take or swap the player's item (`Cmd_tryswapitems`, `MOVE_EFFECT_STEAL_ITEM`). Showdown plays by link rules, so the mutator never gives the opponent Thief or Trick.
+- **Unreachable start states.** A cure berry already holding its matching status, a status-immunity ability that is already statused, or a pinch berry already below its threshold cannot happen in a real battle. Showdown resolves these at once and the game only at its next check, so the mutator drops them.

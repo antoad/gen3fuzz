@@ -1,0 +1,152 @@
+{
+ "difference": "dream_eater_accuracy",
+ "seed": 694515123,
+ "choices": [
+  "move 1",
+  "move 1"
+ ],
+ "state": {
+  "sides": [
+   {
+    "party": [
+     {
+      "species": "REGISTEEL",
+      "level": 100,
+      "moves": [
+       {
+        "move": "SKY_UPPERCUT",
+        "pp": 8,
+        "pp_ups": 0
+       }
+      ],
+      "hp": 290,
+      "max_hp": 290,
+      "stats": {
+       "atk": 164,
+       "def": 324,
+       "spe": 126,
+       "spa": 171,
+       "spd": 309
+      },
+      "ability": "CLEAR_BODY",
+      "types": [
+       "STEEL",
+       "STEEL"
+      ],
+      "item": "NONE",
+      "personality": 3803286399,
+      "ot_id": 0,
+      "ivs": [
+       20,
+       9,
+       19,
+       21,
+       16,
+       4
+      ],
+      "evs": [
+       0,
+       0,
+       0,
+       0,
+       0,
+       0
+      ],
+      "ability_num": 0,
+      "friendship": 255,
+      "status": {
+       "kind": null,
+       "counter": 0
+      },
+      "stages": {
+       "atk": 0,
+       "def": 0,
+       "spe": 0,
+       "spa": 0,
+       "spd": 0,
+       "acc": 0,
+       "eva": 0
+      },
+      "status2": 0,
+      "status3": 0
+     }
+    ],
+    "active": [
+     0
+    ],
+    "side_status": 0
+   },
+   {
+    "party": [
+     {
+      "species": "MURKROW",
+      "level": 96,
+      "moves": [
+       {
+        "move": "DREAM_EATER",
+        "pp": 15,
+        "pp_ups": 0
+       }
+      ],
+      "hp": 226,
+      "max_hp": 226,
+      "stats": {
+       "atk": 163,
+       "def": 113,
+       "spe": 188,
+       "spa": 190,
+       "spd": 110
+      },
+      "ability": "INSOMNIA",
+      "types": [
+       "DARK",
+       "FLYING"
+      ],
+      "item": "NONE",
+      "personality": 2209899315,
+      "ot_id": 0,
+      "ivs": [
+       6,
+       15,
+       29,
+       9,
+       6,
+       26
+      ],
+      "evs": [
+       0,
+       0,
+       0,
+       0,
+       0,
+       0
+      ],
+      "ability_num": 0,
+      "friendship": 255,
+      "status": {
+       "kind": null,
+       "counter": 0
+      },
+      "stages": {
+       "atk": 0,
+       "def": 0,
+       "spe": 0,
+       "spa": 0,
+       "spd": 0,
+       "acc": 0,
+       "eva": 0
+      },
+      "status2": 0,
+      "status3": 0
+     }
+    ],
+    "active": [
+     0
+    ],
+    "side_status": 0
+   }
+  ],
+  "weather": 0,
+  "format": "singles"
+ }
+}
