@@ -1,5 +1,5 @@
 
-Gen3fuzz is a project that uses the open source Pokemon Showdown battle simulator alongside a real emulation of Pokemon Firered (generation 3) to test the accuracy of mechanics of the battle simulator. The goal is to find edge cases and situations that very rarely come up in real pokemon battles (weird combinations of moves, statuses, and ability interactions) to see if any innaccuracies exist in the battle simulator.
+Gen3fuzz is a project that uses the open source Pokemon Showdown battle simulator alongside a real emulation of Pokemon Emerald (generation 3) to test the accuracy of mechanics of the battle simulator. The goal is to find edge cases and situations that very rarely come up in real pokemon battles (weird combinations of moves, statuses, and ability interactions) to see if any innaccuracies exist in the battle simulator.
 
 This document is not complete and may be modified or amended if it is beneficial.
 
@@ -26,9 +26,9 @@ This architecture is not necessarily realized yet. See the _working_ section for
 
 The bulk of the code here is written in Python. The python code reaches into any C code necessary in mGBA via FFI, to avoid (to the extent is possible) any modifications of the C code. For more information, see the _dependencies_ section.
 
-Memory addresses and game constants come from the pret/pokeemerald decompilation (https://github.com/pret/pokeemerald), pinned in `gen3fuzz/decomp.py`. Never hard-code an address: load it with `gen3fuzz.symbols.Symbols` (e.g. `sym.gBattleMons.address`). This branch targets Pokémon Emerald (USA) (`emerald`, symbol table `pokeemerald.sym`, sha1 f3ae0881...). The FireRed 1.0 version of the harness, and the FireRed results below, are on `master`. `gen3fuzz.rom.require_revision` checks a ROM's hash before use.
+Memory addresses and game constants come from the pret/pokeemerald decompilation (https://github.com/pret/pokeemerald), pinned in `gen3fuzz/decomp.py`. Never hard-code an address: load it with `gen3fuzz.symbols.Symbols` (e.g. `sym.gBattleMons.address`). This branch targets Pokémon Emerald (USA) (`emerald`, symbol table `pokeemerald.sym`, sha1 f3ae0881...). `gen3fuzz.rom.require_revision` checks a ROM's hash before use.
 
-ROMs, saves and savestates are never committed. They live in the gitignored `local/` folder on the machine that runs the emulator: the Emerald ROM and `golden.ss0` in `local/emerald/` (`decomp.rom_path()`, `decomp.golden_path()`), the FireRed ones in `local/firered/`. Tests that need them are marked `@pytest.mark.rom`; CI runs `pytest -m "not rom"`.
+ROMs, saves and savestates are never committed. They live in the gitignored `local/` folder on the machine that runs the emulator: the Emerald ROM and `golden.ss0` in `local/emerald/` (`decomp.rom_path()`, `decomp.golden_path()`). Tests that need them are marked `@pytest.mark.rom`; CI runs `pytest -m "not rom"`.
 
 ## Layout
 
@@ -68,15 +68,14 @@ This section is not a complete list of tasks, only including immediate tasks tha
 
 ## Completed
 
-* Emerald port (this branch): decomp, symbols, ROM hash, generated tables, Random() site map (`AtkCanceler_UnableToUseMove`, `TryRunFromBattle` x3, `Cmd_metronome` x2, `Cmd_pickup` x3, `Cmd_forcerandomswitch` x1, `BattleStartClearSetData`; no Safari bait/rock or `AreAllMovesUnusable` draws) and struct layout test moved to Emerald. The confirmed differences listed below were found on FireRed and are being re-checked on Emerald.
+* Emerald port: decomp, symbols, ROM hash, generated tables, Random() site map (`AtkCanceler_UnableToUseMove`, `TryRunFromBattle` x3, `Cmd_metronome` x2, `Cmd_pickup` x3, `Cmd_forcerandomswitch` x1, `BattleStartClearSetData`; no Safari bait/rock or `AreAllMovesUnusable` draws) and struct layout test moved to Emerald.
 
 * M0: repo skeleton. Python package, `.gitignore` for game files, pinned decomp fetch, symbol loader, generated game and Showdown id tables, `BattlePokemon` and party `Pokemon` codecs verified against the decomp's struct layout, `BattleState` model with JSON round trip, CI running the ROM-free tests and checking the generated Showdown table is current.
-* M1: one-turn round trip. Static libmgba with a cffi shim (no mGBA fork yet); `GameTurn` injects a `BattleState` into the golden FireRed 1.0 savestate, seeds `gRngValue` and runs one turn with fixed input; same seed replays byte-identically. `ShowdownEngine` runs the same turn in `gen3customgame`. 21 cases in `gen3fuzz/cases/m1.py` agree in distribution with Showdown (200 game / 2000 Showdown seeds each, no p < 0.001); per-seed agreement needs the forced RNG of M2.
+* M1: one-turn round trip. Static libmgba with a cffi shim (no mGBA fork yet); `GameTurn` injects a `BattleState` into the golden savestate, seeds `gRngValue` and runs one turn with fixed input; same seed replays byte-identically. `ShowdownEngine` runs the same turn in `gen3customgame`. 21 cases in `gen3fuzz/cases/m1.py` agree in distribution with Showdown (200 game / 2000 Showdown seeds each, no p < 0.001); per-seed agreement needs the forced RNG of M2.
 * M2: multi-hit moves. `Cmd_setmultihitcounter`'s one or two draws are merged into a `multihit` event carrying the hit count; Showdown's gen 3 `sample([2,2,2,3,3,3,4,5])` is answered with it (same distribution).
 * M2: speed ties. `GetWhoStrikesFirst`'s two draws are labelled `turn_order` and `endturn_order` by `gBattleMainFunc`; Showdown's queue-sort and Residual shuffles are answered with them (`engine.mjs`), its other speedSort ties are `tie_other` noops.
-* M3: coverage-guided fuzzer (`gen3fuzz/fuzz/`, `tools/fuzz.py`). About 15 turns/s on 14 workers with the RNG tracer and script coverage on. `gRandomTurnNumber` is set from the seed in both engines. Allowlisted (known): the effect-chance `<=` and the game stopping residuals once the battle is decided. Fuzz output goes outside the repo (`--out`): thousands of files in the tree keep git busy.
+* M3: coverage-guided fuzzer (`gen3fuzz/fuzz/`, `tools/fuzz.py`). About 15 turns/s on 14 workers with the RNG tracer and script coverage on. `gRandomTurnNumber` is set from the seed in both engines. Allowlisted (known): the game stopping residuals once the battle is decided. Fuzz output goes outside the repo (`--out`): thousands of files in the tree keep git busy.
 * Confirmed game/Showdown differences (decomp vs `pokemon-showdown` gen3 mod), found by M2/M3:
-  - FireRed only: secondary effects fire on `roll <= chance` (`Cmd_seteffectwithchance`): one point more likely. Emerald uses `<`, as Showdown does.
   - Type effectiveness truncates after each type-table entry (`ModulateDmgByType`); Showdown multiplies once. Also shows on Fighting into Steel/Psychic, Rock/Flying, Dark/Flying.
   - Twineedle rolls its poison once after the hit loop (`BattleScript_MultiHitLoop` then `seteffectwithchance`); Showdown per hit.
   - Shed Skin cures on `Random() % 3 == 0`; Showdown `randomChance(33, 100)`.
@@ -93,9 +92,8 @@ This section is not a complete list of tasks, only including immediate tasks tha
   - A pinch stat berry (Liechi, Ganlon, Salac, Petaya, Apicot) is not eaten while its stat is at +6 in the game (`TRY_EAT_STAT_UP_BERRY`); Showdown eats it anyway.
   - Focus Band, once activated, holds for every later hit of a multi-hit move (focusBanded lasts the action); Showdown re-rolls per hit.
   - King's Rock rolls once more after a multi-hit move (BattleScript_MultiHitEnd's moveendfrom).
-  - FireRed only: King's Rock's threshold is battler 0's item param (ItemBattleEffects called with battler 0): the opponent's King's Rock never flinches unless the player holds an item with a param. Emerald uses the attacker's own param, as Showdown does.
   - A move bounced by Magic Coat rolls accuracy once in the game (reflected before accuracycheck); Showdown rolls the user's accuracy, then the bounced move's again.
   - On a speed tie, end-of-turn effects run per battler in the game but per effect in Showdown (all poison before any trapping damage).
-  - Found on Emerald (pokefirered has the same code): a Lansat Berry is not eaten while its holder already has Focus Energy (HOLD_EFFECT_CRITICAL_UP checks STATUS2_FOCUS_ENERGY); Showdown eats it anyway.
-  - Found on Emerald (pokefirered has the same code): a failed Counter or Mirror Coat ignores the foe's Pressure (ppNotAffectedByPressure), spending 1 PP; Showdown spends 2.
+  - A Lansat Berry is not eaten while its holder already has Focus Energy (HOLD_EFFECT_CRITICAL_UP checks STATUS2_FOCUS_ENERGY); Showdown eats it anyway.
+  - A failed Counter or Mirror Coat ignores the foe's Pressure (ppNotAffectedByPressure), spending 1 PP; Showdown spends 2.
 * Future Sight and Doom Desire are left out of fuzzing: Showdown keeps the attack as a slot condition the adapter does not read and draws a damage roll the game does not.

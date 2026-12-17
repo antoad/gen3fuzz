@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "gen3fuzz"
 version = "0.0.1"
-description = "Fuzz Gen 3 Pokemon battle simulators against FireRed running in mGBA"
+description = "Fuzz Gen 3 Pokemon battle simulators against Emerald running in mGBA"
 requires-python = ">=3.11"
 dependencies = []
 
@@ -23,5 +23,5 @@ gen3fuzz = ["data/*.json"]
 testpaths = ["tests"]
 markers = [
     "decomp: needs the pret decomp files fetched by tools/fetch_decomp.py",
-    "rom: needs a FireRed ROM, golden.ss0 in local/ and the built emu extension (never run in CI)",
+    "rom: needs the Emerald ROM, golden.ss0 in local/emerald/ and the built emu extension (never run in CI)",
 ]
