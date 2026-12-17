@@ -1,6 +1,6 @@
 {
  "difference": "speed_rounding",
- "seed": 0,
+ "seed": 1,
  "choices": [
   "move 1",
   "move 1"
@@ -149,5 +149,5 @@
   "weather": 0,
   "format": "singles"
  },
- "note": "Paralyzed Snorlax, Speed stat 103: 25 in the game (103 / 4 truncated), 26 in Showdown (rounded). Meowth (26) moves first in the game and KOs Snorlax; in Showdown Snorlax moves first."
+ "note": "Paralyzed Snorlax, Speed stat 103: 25 in the game (103 / 4 truncated), 26 in Showdown (rounded). In the game Meowth (26) moves first and KOs Snorlax; in Showdown it is a 26-26 tie, which on this seed Snorlax wins, and Snorlax KOs Meowth."
 }
