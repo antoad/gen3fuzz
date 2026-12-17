@@ -110,6 +110,14 @@ class SeedResult:
 
 # Labels drawn while a move runs, for the attacker: the script names battler
 # and move so Showdown matches them only to that side's use of that move.
+# Cmd_accuracycheck's sAccuracyStageRatios, net stage -6..+6.
+ACC_STAGE_RATIOS = [(33, 100), (36, 100), (43, 100), (50, 100), (60, 100), (75, 100), (1, 1),
+                    (133, 100), (166, 100), (2, 1), (233, 100), (133, 50), (3, 1)]
+PHYSICAL_TYPES = {"NORMAL", "FIGHTING", "FLYING", "POISON", "GROUND", "ROCK", "BUG", "GHOST", "STEEL"}
+# Effects whose scripts set sDMG_MULTIPLIER or call doubledamagedealtifdamaged.
+DMG_MULTIPLIER_EFFECTS = {"REVENGE", "FACADE", "SMELLINGSALT"}
+HP_SLACK = 4
+
 MOVE_LABELS = {"accuracy", "crit", "damage_roll", "effect_chance"}
 
 
@@ -130,6 +138,7 @@ class Runner:
     def __init__(self, turn, golden: bytes, mapper, coverage, showdown):
         self.turn, self.golden, self.mapper, self.coverage, self.sd = turn, golden, mapper, coverage, showdown
         self._secondary: dict[int, bool] = {}
+        self._data = None
 
     def has_secondary(self, move: int) -> bool:
         if move not in self._secondary:
@@ -203,7 +212,7 @@ class Runner:
             # Different draws, same end state: an RNG-consumption difference.
             return dataclasses.replace(r, outcome="draw_diff", reason=layer + ":" + self.draw_sig(game, res))
         known = (self.battle_end_residual(result, res)
-                 or self.known_cause(state, seed, game, layer, result.state))
+                 or self.known_cause(state, seed, game, layer, result.state, res))
         if known:
             return dataclasses.replace(r, outcome="known", reason=known)
         return dataclasses.replace(r, outcome="mismatch", reason=layer)
@@ -275,29 +284,138 @@ class Runner:
         hit = {("P" if "|p1a:" in line else "O") for line in late}
         return "battle_end_residual" if sides <= hit else ""
 
-    def known_cause(self, state, seed, game, layer, game_end) -> str:
-        """Check KNOWN causes by re-running Showdown with that cause removed."""
-        # Secondary effects: the game fires on roll <= chance (Cmd_seteffectwithchance),
-        # Showdown on roll < chance. Move a boundary roll one down so Showdown reads
-        # it the game's way; if everything then matches, that was the only cause.
+    def known_cause(self, state, seed, game, layer, game_end, res) -> str:
+        """Explain an end-state difference by KNOWN game/Showdown differences.
+
+        Draw-level causes are proven: Showdown is re-run with the game's rule
+        applied to the same draws, and the cause is named only if everything
+        then matches. Damage-formula causes cannot be re-run that way, so they
+        are attributed (reason prefixed "~") only when the rest is an HP gap of
+        at most HP_SLACK on a side hit by a move the cause applies to.
+        """
         if not layer.startswith("end"):
             return ""
-        raws, changed = [], False
+        raws, forces, fixes = [], [], []
         for e in game:
-            raw = e.raw
+            raw, force = e.raw, None
             if e.label == "effect_chance":
+                # The game fires on roll <= chance (Cmd_seteffectwithchance),
+                # Showdown on roll < chance: move a boundary roll one down.
                 chance = self.mapper.secondary_chance(e.move)
                 if self._serene(state, e.battler):
                     chance *= 2
                 if raw % 100 == chance and raw % 100 > 0:
                     raw -= 1
-                    changed = True
+                    fixes.append("effect_chance_le")
+            elif e.label == "accuracy":
+                threshold = self.game_accuracy(state, e)
+                if threshold is not None:
+                    force = raw % 100 + 1 <= threshold
+                    fixes.append("accuracy_stages")
             raws.append(raw)
-        if not changed:
+            forces.append(force)
+        script = to_script(game, raws)
+        for entry, force in zip(script, forces):
+            if force is not None:
+                entry["force"] = force
+        # Twineedle: the game rolls poison once, after both hits
+        # (BattleScript_MultiHitLoop, then seteffectwithchance); Showdown on
+        # each hit. Answer Showdown's extra per-hit rolls with "does not fire".
+        for i in range(len(script) - 1, -1, -1):
+            entry = script[i]
+            if entry["label"] == "effect_chance" and entry.get("move") == "twineedle":
+                rolls = sum(d["label"] == "effect_chance" and d.get("move") == "twineedle"
+                            for d in res.raw["draws"])
+                for _ in range(rolls - 1):
+                    script.insert(i, {**entry, "raw": 99, "force": None})
+                    script[i].pop("force")
+                if rolls > 1:
+                    fixes.append("twineedle_single_roll")
+        if fixes:
+            res = self.showdown(state, seed, script)
+            layer, _ = self.compare(game, res, game_end)
+            if not layer:
+                return "+".join(sorted(set(fixes)))
+            if not layer.startswith("end"):
+                # End states now agree; the draws still differ elsewhere (e.g.
+                # Showdown rolling a crit Battle Armor makes the game skip).
+                return "+".join(sorted(set(fixes)) + ["draws"])
+        damage = self.damage_causes(state, game_end, res)
+        return "+".join(sorted(set(fixes)) + damage) if damage else ""
+
+    def game_accuracy(self, state, e) -> int | None:
+        """Cmd_accuracycheck's threshold when a stage is in play, else None."""
+        attacker = state.sides[e.battler].party[0]
+        target = state.sides[1 - e.battler].party[0]
+        if not (attacker.stages.get("acc") or target.stages.get("eva")):
+            return None
+        move = self.data.moves.get(ids.moves().name(e.move))
+        if move is None or move.accuracy == 0:
+            return None
+        buff = max(0, min(12, attacker.stages.get("acc", 0) + 6 - target.stages.get("eva", 0)))
+        num, den = ACC_STAGE_RATIOS[buff]
+        calc = num * move.accuracy // den
+        if attacker.ability == "COMPOUND_EYES":
+            calc = calc * 130 // 100
+        if attacker.ability == "HUSTLE" and move.type in PHYSICAL_TYPES:
+            calc = calc * 80 // 100
+        item = self.data.items.get(target.item)
+        if item and item.hold_effect == "EVASION_UP":
+            calc = calc * (100 - item.param) // 100
+        return calc
+
+    def damage_causes(self, state, game_end, res) -> list[str]:
+        diff = end_diff(game_end, res.state)
+        if not diff or any(not k.endswith(".hp") for k, *_ in diff):
+            return []
+        causes = []
+        order = self.residual_order(state, res)
+        for key, g, sd in diff:
+            side = "PO".index(key[0])
+            found = [] if abs(g - sd) > HP_SLACK else self.formula_causes(state, attacker=1 - side)
+            if not found and order:
+                found = [order]
+            if not found:
+                return []
+            causes += found
+        return sorted(set(causes))
+
+    def formula_causes(self, state, attacker: int) -> list[str]:
+        atk = state.sides[attacker].party[0]
+        dfn = state.sides[1 - attacker].party[0]
+        move = self.data.moves.get(atk.moves[0].move)
+        if move is None or move.power == 0:
+            return []
+        out = []
+        if move.effect in DMG_MULTIPLIER_EFFECTS:
+            # Cmd_damagecalc doubles the finished base damage; Showdown base power.
+            out.append("~dmg_multiplier")
+        if dfn.ability == "THICK_FAT" and move.type in ("FIRE", "ICE"):
+            # CalculateBaseDamage halves Sp. Atk; Showdown (gen4 mod) base power.
+            out.append("~thick_fat")
+        species = self.data.species.get(dfn.species)
+        if species and len(self.data.type_entries(move.type, species.types)) >= 2:
+            # ModulateDmgByType truncates after each entry; Showdown once.
+            out.append("~type_truncation")
+        return out
+
+    def residual_order(self, state, res) -> str:
+        """DoBattlerEndTurnEffects follows this turn's action order; Showdown speed."""
+        if not any(line.startswith("|-damage|") and "[from]" in line for line in res.log):
             return ""
-        res = self.showdown(state, seed, to_script(game, raws))
-        layer2, _ = self.compare(game, res, game_end)
-        return "effect_chance_le" if not layer2 else ""
+        mons = [s.party[0] for s in state.sides]
+        prio = [getattr(self.data.moves.get(m.moves[0].move), "priority", 0) for m in mons]
+        if prio[0] == prio[1]:
+            return ""
+        faster = 0 if mons[0].stats["spe"] > mons[1].stats["spe"] else 1
+        return "~residual_order" if prio[faster] < prio[1 - faster] else ""
+
+    @property
+    def data(self):
+        if self._data is None:
+            from .gamedata import GameData
+            self._data = GameData.load(self.turn.rom_path, self.turn.sym)
+        return self._data
 
     def _serene(self, state, battler) -> bool:
         return state.sides[battler].party[0].ability == "SERENE_GRACE"
