@@ -5,7 +5,8 @@ per side with PP left, no preset weather, side status, status3 or status2
 bits other than Focus Energy (engine.mjs refuses those), the player at level
 100 (a win at a lower level gives EXP, whose level-up prompts the turn
 driver does not answer), and stats derived from species, level, IVs, EVs and
-nature unless a ``stats`` mutation overrides them.
+nature unless a ``stats`` mutation overrides them (``speed`` swaps the two
+speed stats, ``speed_tie`` sets one so both sides tie).
 
 Moves whose effect draws through a site rngevents cannot match yet
 (multi-hit, Protect, Metronome...) or that need more than one turn or a
@@ -86,8 +87,11 @@ def calc_stats(sp: Species, level: int, ivs, evs, nature: int) -> tuple[int, dic
 
 
 def effective_speed(mon: MonState) -> int:
+    """GetWhoStrikesFirst's speed, before Quick Claw (no weather, no badge boost)."""
     num, den = STAGE_RATIO[mon.stages["spe"]]
     s = mon.stats["spe"] * num // den
+    if mon.item == "MACHO_BRACE":
+        s //= 2
     if mon.status.kind == "PAR":
         s //= 4
     return s
@@ -151,6 +155,9 @@ class Mutator:
             if name == "speed":
                 self.swap_speed(state)
                 ops.append("speed")
+            elif name == "speed_tie":
+                if self.tie_speed(state, side):
+                    ops.append(f"speed_tie[{side}]")
             elif op(self, state.sides[side].party[0], side) is not False:
                 ops.append(f"{name}[{side}]")
         return self.finish(state), ops
@@ -223,12 +230,28 @@ class Mutator:
         ("item", m_item), ("item", m_item), ("status", m_status), ("status", m_status),
         ("hp", m_hp), ("hp", m_hp), ("stage", m_stage), ("level", m_level), ("nature", m_nature),
         ("spread", m_spread), ("focus_energy", m_focus_energy), ("speed", None),
+        ("speed_tie", None),
     ]
 
     def swap_speed(self, state: BattleState) -> None:
         """Flip which side moves first: swap the two speed stats (an override)."""
         a, b = (s.party[0] for s in state.sides)
         a.stats["spe"], b.stats["spe"] = b.stats["spe"], a.stats["spe"]
+
+    def tie_speed(self, state: BattleState, side: int) -> bool:
+        """Give ``side``'s mon a speed stat (an override) that ties the other's."""
+        mon, other = state.sides[side].party[0], state.sides[1 - side].party[0]
+        want = effective_speed(other)
+        num, den = STAGE_RATIO[mon.stages["spe"]]
+        scale = (2 if mon.item == "MACHO_BRACE" else 1) * (4 if mon.status.kind == "PAR" else 1)
+        guess = want * scale * den // num
+        old = mon.stats["spe"]
+        for v in sorted(range(max(1, guess - 16), guess + 17), key=lambda v: abs(v - guess)):
+            mon.stats["spe"] = v
+            if effective_speed(mon) == want:
+                return True
+        mon.stats["spe"] = old
+        return False
 
     # -- consistency ---------------------------------------------------------
     def fix_unreachable(self, mon: MonState) -> None:
@@ -263,15 +286,5 @@ class Mutator:
             self.fix_unreachable(mon)
             for slot in mon.moves:
                 slot.pp = max(1, slot.pp)
-        a, b = (s.party[0] for s in state.sides)
-        # Speed ties draw through GetWhoStrikesFirst, which is not exact yet.
-        guard = 0
-        while effective_speed(a) == effective_speed(b) and guard < 50:
-            target = self.rng.choice((a, b))
-            evs = list(target.evs)
-            evs[3] = min(252, evs[3] + 4) if evs[3] < 252 else evs[3] - 4
-            target.evs = tuple(evs)
-            self.restat(target)
-            guard += 1
         return state
 

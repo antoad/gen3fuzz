@@ -1,0 +1,153 @@
+{
+ "difference": "focus_punch_flinch",
+ "seed": 1,
+ "choices": [
+  "move 1",
+  "move 1"
+ ],
+ "state": {
+  "sides": [
+   {
+    "party": [
+     {
+      "species": "MACHOP",
+      "level": 100,
+      "moves": [
+       {
+        "move": "FOCUS_PUNCH",
+        "pp": 10,
+        "pp_ups": 0
+       }
+      ],
+      "hp": 200,
+      "max_hp": 200,
+      "stats": {
+       "atk": 100,
+       "def": 100,
+       "spa": 100,
+       "spd": 100,
+       "spe": 50
+      },
+      "ability": "GUTS",
+      "types": [
+       "FIGHTING",
+       "FIGHTING"
+      ],
+      "item": "NONE",
+      "personality": 0,
+      "ot_id": 0,
+      "ivs": [
+       31,
+       31,
+       31,
+       31,
+       31,
+       31
+      ],
+      "evs": [
+       0,
+       0,
+       0,
+       0,
+       0,
+       0
+      ],
+      "ability_num": 0,
+      "friendship": 255,
+      "status": {
+       "kind": null,
+       "counter": 0
+      },
+      "stages": {
+       "atk": 0,
+       "def": 0,
+       "spe": 0,
+       "spa": 0,
+       "spd": 0,
+       "acc": 0,
+       "eva": 0
+      },
+      "status2": 0,
+      "status3": 0
+     }
+    ],
+    "active": [
+     0
+    ],
+    "side_status": 0
+   },
+   {
+    "party": [
+     {
+      "species": "RATTATA",
+      "level": 50,
+      "moves": [
+       {
+        "move": "HEADBUTT",
+        "pp": 10,
+        "pp_ups": 0
+       }
+      ],
+      "hp": 200,
+      "max_hp": 200,
+      "stats": {
+       "atk": 100,
+       "def": 100,
+       "spa": 100,
+       "spd": 100,
+       "spe": 120
+      },
+      "ability": "RUN_AWAY",
+      "types": [
+       "NORMAL",
+       "NORMAL"
+      ],
+      "item": "NONE",
+      "personality": 0,
+      "ot_id": 0,
+      "ivs": [
+       31,
+       31,
+       31,
+       31,
+       31,
+       31
+      ],
+      "evs": [
+       0,
+       0,
+       0,
+       0,
+       0,
+       0
+      ],
+      "ability_num": 0,
+      "friendship": 255,
+      "status": {
+       "kind": null,
+       "counter": 0
+      },
+      "stages": {
+       "atk": 0,
+       "def": 0,
+       "spe": 0,
+       "spa": 0,
+       "spd": 0,
+       "acc": 0,
+       "eva": 0
+      },
+      "status2": 0,
+      "status3": 0
+     }
+    ],
+    "active": [
+     0
+    ],
+    "side_status": 0
+   }
+  ],
+  "weather": 0,
+  "format": "singles"
+ },
+ "note": "Rattata's Headbutt flinches Machop before Focus Punch. The game stops at the flinch check, before ppreduce: Focus Punch keeps 10 PP. Showdown's focuspunch volatile refuses the flinch, Machop loses focus after spending PP: 9 PP."
+}

@@ -16,6 +16,7 @@ Outcomes:
 
 from __future__ import annotations
 
+import copy
 import dataclasses
 import hashlib
 from dataclasses import dataclass, field
@@ -23,7 +24,29 @@ from dataclasses import dataclass, field
 from .. import ids
 from ..rngevents import CRIT_FIRST_MOVES, QUICK_CLAW
 from ..state import BattleState
+from .mutate import STAGE_RATIO, effective_speed
 
+def _modify(value: int, modifier: int) -> int:
+    """Showdown's Battle.modify with a 4096-based modifier (rounds half down)."""
+    return (value * modifier + 2047) // 4096
+
+
+def showdown_speed(mon) -> int:
+    """Showdown's gen 3 action speed: boosts, then Macho Brace and paralysis
+    chained as 4096-based modifiers (chainModify) and rounded once."""
+    num, den = STAGE_RATIO[mon.stages["spe"]]
+    s = mon.stats["spe"] * num // den
+    mod = 4096
+    for applies, factor in ((mon.item == "MACHO_BRACE", 2048), (mon.status.kind == "PAR", 1024)):
+        if applies:
+            mod = (mod * factor + 2048) >> 12
+    return _modify(s, mod) if mod != 4096 else s
+
+
+# Draws compared by their effect on the end state, not by position: the game
+# draws the end-of-turn speed tie once, Showdown once per tied Residual group
+# (or, when the moves' priorities differ, where the game draws nothing).
+ORDER_ONLY = {"endturn_order"}
 FIELDS = ("hp", "status", "counter", "stages", "pp", "item", "species", "ability")
 
 
@@ -205,21 +228,28 @@ class Runner:
         if not layer:
             return r
         unscripted = [d["label"] for d in res.raw["draws"] if not d["scripted"] and not d.get("noop")]
-        unlabelled = [lbl for lbl in unscripted if lbl.startswith("unknown:") or lbl == "speed_tie"]
+        unlabelled = [lbl for lbl in unscripted if lbl.startswith("unknown:")]
         if unlabelled:
             return dataclasses.replace(r, outcome="skip", reason="showdown_unlabelled:" + unlabelled[0])
+        rounded = (self.speed_rounding(state, seed, game, result.state)
+                   or (layer.startswith("end") and self.type_item_rounding(state, seed, game, result.state)))
+        if rounded:
+            return dataclasses.replace(r, outcome="known", reason=rounded)
         if not layer.startswith("end"):
             # Different draws, same end state: an RNG-consumption difference.
             return dataclasses.replace(r, outcome="draw_diff", reason=layer + ":" + self.draw_sig(game, res))
         known = (self.battle_end_residual(result, res)
+                 or self.focus_punch_flinch(state, game, result.state, res)
+                 or self.shell_bell_substitute(state, result.state, res)
+                 or self.stat_berry_max_stage(state, result.state, res)
                  or self.known_cause(state, seed, game, layer, result.state, res))
         if known:
             return dataclasses.replace(r, outcome="known", reason=known)
         return dataclasses.replace(r, outcome="mismatch", reason=layer)
 
     def compare(self, game, res, game_end: BattleState, script_override=None):
-        draws = [d for d in res.raw["draws"] if not d.get("noop")]
-        g_labels = [e.label for e in game]
+        draws = [d for d in res.raw["draws"] if not d.get("noop") and d["label"] not in ORDER_ONLY]
+        g_labels = [e.label for e in game if e.label not in ORDER_ONLY]
         s_labels = [d["label"] for d in draws]
         unused = list(res.raw["unused"])
         acc_miss = any(d["label"] == "accuracy" and d["result"] is False for d in draws)
@@ -318,6 +348,17 @@ class Runner:
         for entry, force in zip(script, forces):
             if force is not None:
                 entry["force"] = force
+        # Jump Kick / High Jump Kick crash damage: BattleScript_MoveMissedDoDamage
+        # has no critcalc, Showdown's onMoveFail getDamage rolls a crit.
+        for side, mon in enumerate(s.party[0] for s in state.sides):
+            move = self.data.moves.get(mon.moves[0].move)
+            if move is None or move.effect != "RECOIL_IF_MISS":
+                continue
+            sd_move = ids.to_showdown("moves", ids.moves()[move.name])
+            if any(d["label"] == "crit" and not d["scripted"] and d.get("battler") == side
+                   and d.get("move") == sd_move for d in res.raw["draws"]):
+                script.append({"label": "crit", "raw": 1, "battler": side, "move": sd_move, "force": False})
+                fixes.append("crash_no_crit")
         # Twineedle: the game rolls poison once, after both hits
         # (BattleScript_MultiHitLoop, then seteffectwithchance); Showdown on
         # each hit. Answer Showdown's extra per-hit rolls with "does not fire".
@@ -342,6 +383,147 @@ class Runner:
                 return "+".join(sorted(set(fixes)) + ["draws"])
         damage = self.damage_causes(state, game_end, res)
         return "+".join(sorted(set(fixes)) + damage) if damage else ""
+
+    def rerun_fixed(self, state, seed, game, game_end, fix, cause: str) -> str:
+        """Re-run Showdown on a copy of ``state`` changed by ``fix(copy)``.
+
+        ``fix`` returns False when it changes nothing (the cause does not
+        apply). The cause is named only if everything then matches; a held
+        item the fix removed is put back on Showdown's end state first.
+        """
+        fixed = copy.deepcopy(state)
+        if not fix(fixed):
+            return ""
+        res = self.showdown(fixed, seed, to_script(game))
+        for before, after, end in zip(state.sides, fixed.sides, res.state.sides):
+            if before.party[0].item != after.party[0].item and end.party[0].item == after.party[0].item:
+                end.party[0].item = before.party[0].item
+        layer, _ = self.compare(game, res, game_end)
+        return "" if layer else cause
+
+    @staticmethod
+    def _retarget(mon, stat: str, want: int, value) -> bool:
+        """Set ``mon.stats[stat]`` to the nearest value whose ``value(mon)`` is ``want``."""
+        base = mon.stats[stat]
+        for v in sorted(range(max(1, base - 16), base + 17), key=lambda v: abs(v - base)):
+            mon.stats[stat] = v
+            if value(mon) == want:
+                return True
+        mon.stats[stat] = base
+        return False
+
+    def speed_rounding(self, state, seed, game, game_end) -> str:
+        """Paralysis and Macho Brace speed: the game truncates, Showdown rounds.
+
+        GetWhoStrikesFirst divides by 2 (Macho Brace) and 4 (paralysis) with
+        truncation; Showdown chains 0.5 and 0.25 modifiers and rounds. Showdown
+        is re-run with a speed stat that gives the game's speed.
+        """
+        def fix(fixed):
+            changed = False
+            for mon in (side.party[0] for side in fixed.sides):
+                want = effective_speed(mon)
+                if showdown_speed(mon) == want:
+                    continue
+                if not self._retarget(mon, "spe", want, showdown_speed):
+                    return False
+                changed = True
+            return changed
+        return self.rerun_fixed(state, seed, game, game_end, fix, "speed_rounding")
+
+    def type_item_rounding(self, state, seed, game, game_end) -> str:
+        """Type-boosting items (Black Belt, Charcoal...): truncated vs rounded.
+
+        CalculateBaseDamage (pokemon.c) raises Attack or Sp. Atk by
+        ``stat * (100 + param) / 100``, truncating; Showdown's gen 3 items
+        ``chainModify(1.1)`` (Sea Incense 1.05) the stat and round half down.
+        Showdown is re-run without the item and with the game's boosted stat
+        (rounding can skip the game's value, so no unboosted stat may give it).
+        """
+        def fix(fixed):
+            changed = False
+            for mon in (side.party[0] for side in fixed.sides):
+                item = self.data.items.get(mon.item)
+                move = self.data.moves.get(mon.moves[0].move)
+                if not item or not move or not move.power or item.hold_effect != f"{move.type}_POWER":
+                    continue
+                stat = "atk" if move.type in PHYSICAL_TYPES else "spa"
+                mod = int((100 + item.param) / 100 * 4096)
+                want = mon.stats[stat] * (100 + item.param) // 100
+                if _modify(mon.stats[stat], mod) == want:
+                    continue
+                mon.stats[stat] = want
+                mon.item = "NONE"
+                changed = True
+            return changed
+        return self.rerun_fixed(state, seed, game, game_end, fix, "type_item_rounding")
+
+    def shell_bell_substitute(self, state, game_end, res) -> str:
+        """Shell Bell after hitting a Substitute.
+
+        The game heals 1/8 of gSpecialStatuses[target].dmg, which
+        Cmd_datahpupdate's substitute branch sets to the damage the substitute
+        took; Showdown heals move.totalDamage / 8, which leaves it out.
+        Attributed when only the holder's HP differs, the game's being higher.
+        """
+        diff = end_diff(game_end, res.state)
+        if len(diff) != 1 or not diff[0][0].endswith(".hp") or not diff[0][1] > diff[0][2]:
+            return ""
+        side = "PO".index(diff[0][0][0])
+        if state.sides[side].party[0].item != "SHELL_BELL":
+            return ""
+        # A hit the substitute survives logs -activate; one that breaks it, -end.
+        hit_sub = any((line.startswith("|-activate|") and "Substitute|[damage]" in line)
+                      or (line.startswith("|-end|") and line.endswith("|Substitute")) for line in res.log)
+        return "~shell_bell_substitute" if hit_sub else ""
+
+    STAT_BERRY_STATS = {"ATTACK_UP": "atk", "DEFENSE_UP": "def", "SPEED_UP": "spe",
+                        "SP_ATTACK_UP": "spa", "SP_DEFENSE_UP": "spd"}
+
+    def stat_berry_max_stage(self, state, game_end, res) -> str:
+        """Pinch stat berry (Liechi, Ganlon, Salac, Petaya, Apicot) at +6.
+
+        TRY_EAT_STAT_UP_BERRY (battle_util.c) eats the berry only while the
+        stat is below MAX_STAT_STAGE, so at +6 the game keeps it. Showdown's
+        gen 3 berries (onResidual in mods/gen3/items.js) eat it at the HP
+        threshold whatever the stage, and the boost does nothing. Matched when
+        the only difference is that berry, still held in the game, eaten in the
+        Showdown log, with the game's stat at +6.
+        """
+        diff = end_diff(game_end, res.state)
+        if len(diff) != 1 or not diff[0][0].endswith(".item") or diff[0][2] != "NONE":
+            return ""
+        side = "PO".index(diff[0][0][0])
+        mon = game_end.sides[side].party[0]
+        item = self.data.items.get(mon.item)
+        stat = self.STAT_BERRY_STATS.get(item.hold_effect) if item else None
+        if stat is None or mon.stages[stat] != 6:
+            return ""
+        eaten = any(line.startswith(f"|-enditem|p{side + 1}a: ") and line.endswith("|[eat]") for line in res.log)
+        return "stat_berry_max_stage" if eaten else ""
+
+    def focus_punch_flinch(self, state, game, game_end, res) -> str:
+        """Focus Punch user flinched: the game uses no PP, Showdown does.
+
+        The game's flinch check (AtkCanceller_UnableToUseMove) runs before
+        Focus Punch's ppreduce. Showdown's focuspunch volatile refuses flinch
+        (onTryAddVolatile), so the user loses focus after its PP is spent.
+        Attributed when the only difference is that one PP.
+        """
+        diff = end_diff(game_end, res.state)
+        if len(diff) != 1 or not diff[0][0].endswith(".pp"):
+            return ""
+        side = "PO".index(diff[0][0][0])
+        if state.sides[side].party[0].moves[0].move != "FOCUS_PUNCH" or diff[0][1] != diff[0][2] + 1:
+            return ""
+        foe = state.sides[1 - side].party[0]
+        effect = getattr(self.data.moves.get(foe.moves[0].move), "effect", "")
+        flinches = "FLINCH" in effect or effect in {"TWISTER", "SNORE", "FAKE_OUT"}
+        kings_rock = any(e.label == "kings_rock" and e.battler == 1 - side for e in game)
+        if not (flinches or kings_rock):
+            return ""
+        lost = any(line.startswith("|cant|") and "Focus Punch" in line for line in res.log)
+        return "~focus_punch_flinch" if lost else ""
 
     def game_accuracy(self, state, e) -> int | None:
         """Cmd_accuracycheck's threshold when a stage is in play, else None."""
@@ -404,6 +586,11 @@ class Runner:
         if not any(line.startswith("|-damage|") and "[from]" in line for line in res.log):
             return ""
         mons = [s.party[0] for s in state.sides]
+        if effective_speed(mons[0]) == effective_speed(mons[1]):
+            # A tie: Showdown orders each residual by its sub-order across both
+            # mons (all poison before any trapping), the game runs all of one
+            # battler's effects, then the other's.
+            return "~residual_order"
         prio = [getattr(self.data.moves.get(m.moves[0].move), "priority", 0) for m in mons]
         if prio[0] == prio[1]:
             return ""

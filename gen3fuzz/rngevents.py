@@ -34,6 +34,11 @@ Known asymmetries between the game and Showdown, applied by ``normalize``:
 |   damage_roll drawn before accuracy |   a miss                        |   crit, damage_roll; on a miss  |
 |   (its battle script runs critcalc  |                                 |   the two left over are dropped |
 |   first)                            |                                 |   by the comparison             |
+| speed tie: GetWhoStrikesFirst's     | speedSort shuffles: the queue   | turn_order / endturn_order;     |
+|   "Random() & 1" for the action     |   sort (turn_order), each tied  |   endturn_order answers every   |
+|   order and again for ENDTURN_ORDER |   Residual group (endturn_order)|   Showdown Residual group and   |
+|                                     |   and Update/handler ties       |   is left out of the label      |
+|                                     |   (tie_other, noop)             |   comparison                    |
 | AI draws (BattleAI_*, the AI script | none for a single legal move    | ignored                         |
 |   commands, AI switching)           |                                 |                                 |
 | animations (Anim*), VBlank (2 per   | none                            | ignored                         |
@@ -86,7 +91,8 @@ SITES: dict[str, list[Site]] = {
     # battle_main.c
     "TryDoEventsBeforeFirstTurn": [Site("turn_number", "attacker", lambda r: f"quick claw {'yes' if r < QUICK_CLAW else 'no'}")],
     "BattleTurnPassed": [Site("turn_number", "attacker", lambda r: f"quick claw {'yes' if r < QUICK_CLAW else 'no'}")],
-    "GetWhoStrikesFirst": [Site("speed_tie", "active", lambda r: f"swap={r & 1}", exact=False)] * 2,
+    # Relabelled by caller in to_events: turn_order or endturn_order.
+    "GetWhoStrikesFirst": [Site("speed_tie", "active", lambda r: f"swap={r & 1}")] * 2,
     "HandleAction_UseMove": [Site("random_target", "attacker", lambda r: f"{r & 1}", exact=False)] * 4,
     "TryRunFromBattle": [Site("run_chance", "active", lambda r: f"{r & 0xFF}", exact=False)],
     "HandleAction_ThrowBait": [Site("safari", "active", exact=False)],
@@ -184,6 +190,19 @@ IGNORED_FUNCTIONS = {
 }
 IGNORED_PREFIXES = ("BattleAI_", "Anim")
 DROPPED_LABELS: set[str] = set()
+
+# GetWhoStrikesFirst draws "Random() & 1" on a speed (and priority) tie; its
+# callers swap the pair when it returns non-zero. gBattleMainFunc tells which
+# order is being decided. Any other caller (TryDoEventsBeforeFirstTurn, the
+# switch-in order before turn 1) stays "speed_tie" and is not exact.
+# The trainer AI's if_would_go_first / if_would_not_go_first also call it,
+# while the opponent picks its move (HandleTurnActionSelectionState); those
+# draws are ignored like the AI's other draws.
+SPEED_TIE_ORDERS = {
+    "SetActionsAndBattlersTurnOrder": "turn_order",
+    "BattleTurnPassed": "endturn_order",  # DoFieldEndTurnEffects, ENDTURN_ORDER
+    "HandleTurnActionSelectionState": "ai",
+}
 CRIT_FIRST_MOVES = {120, 153}  # MOVE_SELF_DESTRUCT, MOVE_EXPLOSION
 
 BATTLER_VARS = {
@@ -261,7 +280,13 @@ class EventMapper:
         """Battle variables to capture at each draw (call from the breakpoint)."""
         ctx = {k: read8(self.sym[v].address) for k, v in BATTLER_VARS.items()}
         ctx["move"] = read16(self.sym["gCurrentMove"].address)
+        main = self.sym["gBattleMainFunc"].address
+        ctx["main"] = read16(main) | read16(main + 2) << 16
         return ctx
+
+    def speed_tie_label(self, main: int) -> str:
+        hit = self.sym.lookup(main)
+        return SPEED_TIE_ORDERS.get(hit[0].name, "") if hit else ""
 
     def to_events(self, calls, contexts) -> EventList:
         out = EventList()
@@ -273,9 +298,15 @@ class EventMapper:
                 out.unknown.append(call.caller)
                 continue
             name, site = hit
+            label, exact = site.label, site.exact
+            if label == "speed_tie":
+                label = self.speed_tie_label(ctx.get("main", 0)) or label
+                if label == "ai":
+                    continue
+                exact = label != "speed_tie"
             out.events.append(RngEvent(
-                site.label, ctx[site.battler], site.decide(call.value), call.value,
-                call.caller, ctx["move"], site.exact,
+                label, ctx[site.battler], site.decide(call.value), call.value,
+                call.caller, ctx["move"], exact,
             ))
         return out
 
