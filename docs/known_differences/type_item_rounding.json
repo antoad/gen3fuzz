@@ -149,5 +149,5 @@
   "weather": 0,
   "format": "singles"
  },
- "note": "Black Belt on Attack 106: 106 * 110 / 100 = 116 in the game (truncated), 117 in Showdown (chainModify(1.1) rounds), so Karate Chop can do 1 more damage in Showdown."
+ "note": "Black Belt on Attack 106: 106 * 110 / 100 = 116 in the game (truncated), 117 in Showdown (chainModify(1.1) rounds). Here Karate Chop crits Snorlax: 264 damage in the game, 269 in Showdown."
 }

@@ -1,6 +1,6 @@
 {
  "difference": "kings_rock_multihit_extra",
- "seed": 1047307,
+ "seed": 8,
  "choices": [
   "move 1",
   "move 1"
@@ -149,5 +149,5 @@
   "weather": 0,
   "format": "singles"
  },
- "note": "Jumpluff (King's Rock) hits Smeargle 5 times with Comet Punch. The game rolls King's Rock after each hit and once more in BattleScript_MultiHitEnd's moveend; that 6th roll (7) flinches Smeargle. Showdown rolls only per hit, so Smeargle moves."
+ "note": "Jumpluff (King's Rock) hits Smeargle 3 times with Comet Punch (King's Rock rolls 49, 78, 38). The game rolls once more in BattleScript_MultiHitEnd's moveend; that 4th roll (2) flinches Smeargle. Showdown rolls only per hit, so Smeargle uses Sonic Boom."
 }

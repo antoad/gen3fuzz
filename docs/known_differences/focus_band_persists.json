@@ -1,6 +1,6 @@
 {
  "difference": "focus_band_persists",
- "seed": 2854267140,
+ "seed": 13,
  "choices": [
   "move 1",
   "move 1"
@@ -149,5 +149,5 @@
   "weather": 0,
   "format": "singles"
  },
- "note": "Groudon's Fury Attack hits Mawile (Focus Band) 4 times. Focus Band activates on the first hit (roll 0); in the game focusBanded lasts for the rest of the action, so Mawile survives every hit at 1 HP and uses Stomp. Showdown rolls Focus Band again on each hit, it fails on hit 2 and Mawile faints."
+ "note": "Groudon's Fury Attack hits Mawile (Focus Band) 5 times. Focus Band activates on the third hit (roll 0); in the game focusBanded lasts for the rest of the action, so Mawile survives hits 4 and 5 at 1 HP and uses Stomp. Showdown rolls Focus Band again on each hit, and Mawile faints on hit 4."
 }

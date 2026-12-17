@@ -149,5 +149,5 @@
   "weather": 0,
   "format": "singles"
  },
- "note": "Persian uses Magic Coat, then Pidgey's Poison Powder. The game reflects the move before its accuracy check and rolls accuracy once (58: hit), poisoning Pidgey. Showdown rolls Pidgey's accuracy first and the bounced move's again; here its own roll misses before the bounce and Pidgey stays healthy."
+ "note": "Persian uses Magic Coat, then Pidgey's Poison Powder. The game reflects the move before its accuracy check and rolls accuracy once (39: hit), poisoning Pidgey. Showdown rolls Pidgey's accuracy first and the bounced move's again; here its own roll misses before the bounce and Pidgey stays healthy."
 }

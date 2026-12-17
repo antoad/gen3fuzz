@@ -48,9 +48,8 @@ Showdown is answered with the game's raw value read the way the game's code
 reads it (``answer`` in adapters/showdown/engine.mjs), not with the game's
 decision: an accuracy roll of 96 makes Showdown's ``randomChance(acc, 100)``
 miss exactly when ``96 >= acc``. Where the two engines compare the same roll
-differently (FireRed fires a secondary effect on ``roll <= chance``,
-Showdown on ``roll < chance``; Emerald agrees with Showdown) the end states
-differ, which is the point.
+differently (see KNOWN_DIFFERENCES.md) the end states differ, which is the
+point.
 """
 
 from __future__ import annotations
@@ -185,7 +184,7 @@ IGNORED_FUNCTIONS = {
     # src/battle_ai_script_commands.c
     "Cmd_get_ability", "Cmd_if_random_less_than", "Cmd_if_random_greater_than",
     "Cmd_if_random_equal", "Cmd_if_random_not_equal", "Cmd_if_random_safari_flee",
-    # Emerald: the AI's pick among equally scored moves (FireRed draws it in BattleAI_*).
+    # The AI's pick among equally scored moves.
     "ChooseMoveOrAction_Singles", "ChooseMoveOrAction_Doubles",
     # src/battle_ai_switch_items.c
     "ShouldSwitchIfNaturalCure", "ShouldSwitchIfWonderGuard", "FindMonThatAbsorbsOpponentsMove",
