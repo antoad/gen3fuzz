@@ -240,6 +240,7 @@ class Runner:
             return dataclasses.replace(r, outcome="draw_diff", reason=layer + ":" + self.draw_sig(game, res))
         known = (self.battle_end_residual(result, res)
                  or self.focus_punch_flinch(state, game, result.state, res)
+                 or self.shell_bell_substitute(state, result.state, res)
                  or self.known_cause(state, seed, game, layer, result.state, res))
         if known:
             return dataclasses.replace(r, outcome="known", reason=known)
@@ -346,6 +347,17 @@ class Runner:
         for entry, force in zip(script, forces):
             if force is not None:
                 entry["force"] = force
+        # Jump Kick / High Jump Kick crash damage: BattleScript_MoveMissedDoDamage
+        # has no critcalc, Showdown's onMoveFail getDamage rolls a crit.
+        for side, mon in enumerate(s.party[0] for s in state.sides):
+            move = self.data.moves.get(mon.moves[0].move)
+            if move is None or move.effect != "RECOIL_IF_MISS":
+                continue
+            sd_move = ids.to_showdown("moves", ids.moves()[move.name])
+            if any(d["label"] == "crit" and not d["scripted"] and d.get("battler") == side
+                   and d.get("move") == sd_move for d in res.raw["draws"]):
+                script.append({"label": "crit", "raw": 1, "battler": side, "move": sd_move, "force": False})
+                fixes.append("crash_no_crit")
         # Twineedle: the game rolls poison once, after both hits
         # (BattleScript_MultiHitLoop, then seteffectwithchance); Showdown on
         # each hit. Answer Showdown's extra per-hit rolls with "does not fire".
@@ -375,12 +387,16 @@ class Runner:
         """Re-run Showdown on a copy of ``state`` changed by ``fix(copy)``.
 
         ``fix`` returns False when it changes nothing (the cause does not
-        apply). The cause is named only if everything then matches.
+        apply). The cause is named only if everything then matches; a held
+        item the fix removed is put back on Showdown's end state first.
         """
         fixed = copy.deepcopy(state)
         if not fix(fixed):
             return ""
         res = self.showdown(fixed, seed, to_script(game))
+        for before, after, end in zip(state.sides, fixed.sides, res.state.sides):
+            if before.party[0].item != after.party[0].item and end.party[0].item == after.party[0].item:
+                end.party[0].item = before.party[0].item
         layer, _ = self.compare(game, res, game_end)
         return "" if layer else cause
 
@@ -420,7 +436,8 @@ class Runner:
         CalculateBaseDamage (pokemon.c) raises Attack or Sp. Atk by
         ``stat * (100 + param) / 100``, truncating; Showdown's gen 3 items
         ``chainModify(1.1)`` (Sea Incense 1.05) the stat and round half down.
-        Showdown is re-run with a stat that gives the game's boosted value.
+        Showdown is re-run without the item and with the game's boosted stat
+        (rounding can skip the game's value, so no unboosted stat may give it).
         """
         def fix(fixed):
             changed = False
@@ -434,11 +451,28 @@ class Runner:
                 want = mon.stats[stat] * (100 + item.param) // 100
                 if _modify(mon.stats[stat], mod) == want:
                     continue
-                if not self._retarget(mon, stat, want, lambda m, k=stat: _modify(m.stats[k], mod)):
-                    return False
+                mon.stats[stat] = want
+                mon.item = "NONE"
                 changed = True
             return changed
         return self.rerun_fixed(state, seed, game, game_end, fix, "type_item_rounding")
+
+    def shell_bell_substitute(self, state, game_end, res) -> str:
+        """Shell Bell after hitting a Substitute.
+
+        The game heals 1/8 of gSpecialStatuses[target].dmg, which
+        Cmd_datahpupdate's substitute branch sets to the damage the substitute
+        took; Showdown heals move.totalDamage / 8, which leaves it out.
+        Attributed when only the holder's HP differs, the game's being higher.
+        """
+        diff = end_diff(game_end, res.state)
+        if len(diff) != 1 or not diff[0][0].endswith(".hp") or not diff[0][1] > diff[0][2]:
+            return ""
+        side = "PO".index(diff[0][0][0])
+        if state.sides[side].party[0].item != "SHELL_BELL":
+            return ""
+        hit_sub = any(line.startswith("|-activate|") and "Substitute|[damage]" in line for line in res.log)
+        return "~shell_bell_substitute" if hit_sub else ""
 
     def focus_punch_flinch(self, state, game, game_end, res) -> str:
         """Focus Punch user flinched: the game uses no PP, Showdown does.

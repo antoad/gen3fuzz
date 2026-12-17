@@ -53,6 +53,8 @@ Pass `--seed N` to try other seeds on the same state.
 | 12 | `residual_tie_order` | `DoBattlerEndTurnEffects` runs all of one battler's end-of-turn effects, then the other's, in the order `ENDTURN_ORDER` set (a speed tie draws `Random() & 1`). | Residuals run effect by effect: poison and partial trapping share order 10, then speed, then sub-order (poison 6, trapping 9), so on a tie every poison runs before any trapping damage. | Squirtle (122) vs badly poisoned Rattata (122, 1 HP) that used Whirlpool, end-of-turn draw "player first": the game hurts Squirtle with Whirlpool, then Rattata faints to Toxic. In Showdown Rattata faints first, the trap ends, and Squirtle takes nothing. |
 | 13 | `type_item_rounding` | `CalculateBaseDamage` (`pokemon.c`) raises Attack or Sp. Atk for a matching type-boost item (`sHoldEffectToType`: Black Belt, Charcoal...) as `stat * (100 + param) / 100`, truncating. | `mods/gen3/items.js`: `onModifyAtk` / `onModifySpA` with `chainModify(1.1)` (Sea Incense 1.05), which rounds half down. | Black Belt on Attack 106 to 109: 116 to 119 in the game, one more in Showdown. Seen on the ROM: Rattata's Rolling Kick with Black Belt, a crit into Squirtle, 2 HP more damage in Showdown. |
 | 14 | `focus_punch_flinch` | The flinch check in `AtkCanceller_UnableToUseMove` stops the move before Focus Punch's `ppreduce`, so a flinched Focus Punch uses no PP. | The `focuspunch` volatile refuses flinch (`onTryAddVolatile` in `moves.js`, no gen 3/4 override); the user then loses focus after its PP is spent. | Diglett's Focus Punch after Rattata's Astonish flinched it (roll 21 <= 30): 3 PP left in the game, 2 in Showdown. |
+| 15 | `shell_bell_substitute` | Shell Bell heals 1/8 of `gSpecialStatuses[target].dmg` (`ItemBattleEffects`), which `Cmd_datahpupdate`'s substitute branch sets to the damage the substitute took. | Heals `move.totalDamage / 8` (`items.js`), which does not count damage to a substitute. | Pidgey at 101/200 with Shell Bell hits Oddish's Substitute with Astonish: 102 HP in the game, 101 in Showdown. |
+| 16 | `crash_no_crit` | Jump Kick / High Jump Kick crash damage runs `BattleScript_MoveMissedDoDamage`: `damagecalc`, `typecalc`, `adjustnormaldamage`, `manipulatedamage DMG_RECOIL_FROM_MISS`, with no `critcalc`, so it never crits and draws no crit. | `highjumpkick.onMoveFail` (gen3 `moves.js`) calls `getDamage(source, target, move, true)`, which rolls a crit (1 in 16) and doubles the crash damage. | Hoothoot's High Jump Kick misses Butterfree: Hoothoot ends at 216 HP in the game, 209 in Showdown (crash damage crit). Jump Kick uses the same script; not checked on the ROM. |
 
 ## How the fuzzer handles these
 
@@ -64,7 +66,8 @@ Pass `--seed N` to try other seeds on the same state.
 - **#5 accuracy stages:** the game's threshold is computed (including Compound Eyes, Hustle and BrightPowder), and Showdown's accuracy roll is forced to the game's hit or miss.
 - **#3 Twineedle:** Showdown's extra per-hit poison rolls are answered "does not fire".
 - **#11 speed rounding:** Showdown is re-run with a Speed stat that gives the game's truncated speed.
-- **#13 type-boost items:** Showdown is re-run with an Attack or Sp. Atk stat that gives the game's truncated boosted value.
+- **#13 type-boost items:** Showdown is re-run without the item and with the game's truncated boosted Attack or Sp. Atk (rounding can skip the game's value: Attack 76 gives 83 in the game, Showdown gives 82 or 84).
+- **#16 crash damage crit:** Showdown's crash-damage crit roll is answered "no crit".
 
 **Handled in the adapter or log.**
 
@@ -72,7 +75,7 @@ Pass `--seed N` to try other seeds on the same state.
 - **#4 Shed Skin:** the adapter (`adapters/showdown/engine.mjs`) answers Showdown's roll with the game's rule.
 - **#9 battle-end residual:** recognised from the Showdown log, by residual damage after the battle was decided.
 
-**Attributed, reported with a `~` prefix.** These come from Showdown's damage formula, so the runner can't re-run them. It names #6, #7 and #2 only when nothing but HP differs, by at most `HP_SLACK` (4), on the side hit by a move the cause applies to. It names #14 when the only difference is one PP on a Focus Punch user that a flinching move or King's Rock hit, and Showdown logs it losing focus. It names #8 and #12 when there is residual damage and either priority let the slower Pokémon act first or the speeds tie.
+**Attributed, reported with a `~` prefix.** These come from Showdown's damage formula, so the runner can't re-run them. It names #6, #7 and #2 only when nothing but HP differs, by at most `HP_SLACK` (4), on the side hit by a move the cause applies to. It names #15 when only a Shell Bell holder's HP differs (the game's higher) and Showdown logs a hit on a Substitute. It names #14 when the only difference is one PP on a Focus Punch user that a flinching move or King's Rock hit, and Showdown logs it losing focus. It names #8 and #12 when there is residual damage and either priority let the slower Pokémon act first or the speeds tie.
 
 #10 is not attributed. It only changes the draws, so these turns count as `draw_diff`.
 
