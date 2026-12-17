@@ -12,6 +12,7 @@
 #include <mgba/core/log.h>
 #include <mgba/debugger/debugger.h>
 #include <mgba/internal/arm/arm.h>
+#include <mgba/internal/arm/isa-inlines.h>
 #include <mgba/internal/gba/gba.h>
 #include <mgba/gba/core.h>
 #include <mgba-util/vfs.h>
@@ -287,4 +288,30 @@ uint32_t emu_read_reg(emu_t* e, int n) {
 		return (uint32_t) gba->cpu->cpsr.packed;
 	}
 	return 0;
+}
+
+void emu_write_reg(emu_t* e, int n, uint32_t value) {
+	struct GBA* gba = e->core->board;
+	struct ARMCore* cpu = gba->cpu;
+	if (n >= 0 && n < 15) {
+		cpu->gprs[n] = (int32_t) value;
+	} else if (n == 15) {
+		cpu->gprs[ARM_PC] = (int32_t) value;
+		if (cpu->executionMode == MODE_THUMB) {
+			ThumbWritePC(cpu);
+		} else {
+			ARMWritePC(cpu);
+		}
+	}
+}
+
+size_t emu_screen(emu_t* e, uint8_t* out, size_t len) {
+	unsigned w, h;
+	e->core->desiredVideoDimensions(e->core, &w, &h);
+	size_t need = (size_t) w * h * sizeof(color_t);
+	if (len < need) {
+		return 0;
+	}
+	memcpy(out, e->video, need);
+	return need;
 }

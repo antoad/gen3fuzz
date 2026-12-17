@@ -56,4 +56,12 @@ int emu_run_until_break(emu_t* e, uint32_t* pc);
 /* r0-r15 as the CPU holds them (r15 is the pipelined PC); 16 = CPSR. */
 uint32_t emu_read_reg(emu_t* e, int n);
 
+/* Set r0-r14, or r15 to an instruction address (no Thumb bit; the pipeline
+ * is refilled in the CPU's current mode). Other n are ignored. */
+void emu_write_reg(emu_t* e, int n, uint32_t value);
+
+/* The last frame as 0xXXBBGGRR pixels (240x160), row by row. Returns the
+ * number of bytes written, 0 if len is too small. */
+size_t emu_screen(emu_t* e, uint8_t* out, size_t len);
+
 #endif

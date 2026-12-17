@@ -58,3 +58,27 @@ def parse(data: bytes, state_size: int) -> StateFile:
 
 def read(path: Path, state_size: int) -> StateFile:
     return parse(Path(path).read_bytes(), state_size)
+
+
+def _chunk(kind: bytes, body: bytes) -> bytes:
+    return struct.pack(">I", len(body)) + kind + body + struct.pack(">I", zlib.crc32(kind + body))
+
+
+def png(width: int, height: int, rgb: bytes) -> bytes:
+    """An RGB image as PNG bytes."""
+    rows = b"".join(b"\0" + rgb[y * width * 3:(y + 1) * width * 3] for y in range(height))
+    return (PNG_SIGNATURE + _chunk(b"IHDR", struct.pack(">IIBBBBB", width, height, 8, 2, 0, 0, 0))
+            + _chunk(b"IDAT", zlib.compress(rows, 9)) + _chunk(b"IEND", b""))
+
+
+def write_png_state(screen: tuple[int, int, bytes], state: bytes,
+                    extdata: dict[int, bytes] | None = None) -> bytes:
+    """A savestate in the mGBA frontend's own format: the screenshot PNG with
+    the zlib-compressed core state in a ``gbAs`` chunk and each extdata item
+    (tag, data) in a ``gbAx`` chunk, before IEND."""
+    image = png(*screen)
+    end = image.rindex(b"IEND") - 4
+    chunks = _chunk(b"gbAs", zlib.compress(state, 9))
+    for tag, data in (extdata or {}).items():
+        chunks += _chunk(b"gbAx", struct.pack("<II", tag, len(data)) + zlib.compress(data, 9))
+    return image[:end] + chunks + image[end:]
