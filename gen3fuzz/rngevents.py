@@ -48,8 +48,8 @@ Showdown is answered with the game's raw value read the way the game's code
 reads it (``answer`` in adapters/showdown/engine.mjs), not with the game's
 decision: an accuracy roll of 96 makes Showdown's ``randomChance(acc, 100)``
 miss exactly when ``96 >= acc``. Where the two engines compare the same roll
-differently (see KNOWN_DIFFERENCES.md) the end states differ, which is the
-point.
+differently (accuracy with stages: the game's truncated threshold against
+Showdown's exact one) the end states differ, which is the point.
 """
 
 from __future__ import annotations
