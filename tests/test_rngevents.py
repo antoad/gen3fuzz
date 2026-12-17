@@ -6,7 +6,7 @@ import pytest
 
 from gen3fuzz.rngevents import CRIT_FIRST_MOVES, SITES, EventMapper, RngEvent, _bl_targets
 
-LOCAL = Path(__file__).resolve().parent.parent / "local"
+LOCAL = Path(__file__).resolve().parent.parent / "local" / "emerald"
 
 
 def test_bl_decoder():
@@ -40,7 +40,7 @@ def test_normalize_drops_no_effect_chance_and_reorders_explosion():
 def test_every_site_matches_the_rom():
     roms = sorted(LOCAL.glob("*.gba"))
     if not roms:
-        pytest.skip("needs a FireRed ROM in local/")
+        pytest.skip("needs an Emerald ROM in local/emerald/")
     from gen3fuzz.rngevents import call_sites
     from gen3fuzz.symbols import Symbols
 

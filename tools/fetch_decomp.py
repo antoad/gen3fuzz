@@ -1,4 +1,4 @@
-"""Download the pinned pret/pokefirered files into third_party/decomp/.
+"""Download the pinned pret/pokeemerald files into third_party/decomp/.
 
 Usage: python tools/fetch_decomp.py
 """

@@ -9,7 +9,7 @@ from gen3fuzz.fuzz.diff import end_diff, log_features, to_script
 from gen3fuzz.rngevents import RngEvent
 from gen3fuzz.state import BattleState, MonState, MoveSlot, SideState
 
-LOCAL = Path(__file__).resolve().parent.parent / "local"
+LOCAL = Path(__file__).resolve().parent.parent / "local" / "emerald"
 
 
 def mon(hp, ability="STATIC", item="NONE"):
@@ -47,7 +47,7 @@ def test_to_script_names_attacker_and_move_for_move_draws():
 def rom():
     roms = sorted(LOCAL.glob("*.gba"))
     if not roms or not (LOCAL / "golden.ss0").exists():
-        pytest.skip("needs a FireRed ROM and golden.ss0 in local/")
+        pytest.skip("needs an Emerald ROM and golden.ss0 in local/emerald/")
     return roms[0]
 
 

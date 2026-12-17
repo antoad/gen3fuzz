@@ -1,4 +1,4 @@
-"""Run the M1 cases in FireRed and in Showdown and compare outcome distributions.
+"""Run the M1 cases in Emerald and in Showdown and compare outcome distributions.
 
     python tools/compare_m1.py                       # all cases, 200 game / 2000 Showdown seeds
     python tools/compare_m1.py --cases tackle static --game-seeds 500
@@ -31,6 +31,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
+from gen3fuzz import decomp  # noqa: E402
 from gen3fuzz.cases.m1 import CASES, BY_NAME  # noqa: E402
 from gen3fuzz.emu.battle import GameTurn  # noqa: E402
 from gen3fuzz.showdown import ShowdownEngine  # noqa: E402
@@ -147,12 +148,12 @@ def main() -> int:
     ap.add_argument("--game-seeds", type=int, default=200)
     ap.add_argument("--sd-seeds", type=int, default=2000)
     ap.add_argument("--rom", type=Path, default=None)
-    ap.add_argument("--golden", type=Path, default=ROOT / "local" / "golden.ss0")
+    ap.add_argument("--golden", type=Path, default=decomp.golden_path())
     ap.add_argument("--rng-seed", type=int, default=20261216, help="seeds the game-seed generator")
     ap.add_argument("--json", type=Path, default=None)
     args = ap.parse_args()
 
-    rom = args.rom or sorted((ROOT / "local").glob("*.gba"))[0]
+    rom = args.rom or decomp.rom_path()
     cases = [BY_NAME[n] for n in args.cases]
     results, dump = [], {}
     t_game = t_sd = 0.0

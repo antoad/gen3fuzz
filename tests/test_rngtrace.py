@@ -8,7 +8,7 @@ from gen3fuzz.state import MoveSlot
 
 pytestmark = pytest.mark.rom
 
-LOCAL = Path(__file__).resolve().parent.parent / "local"
+LOCAL = Path(__file__).resolve().parent.parent / "local" / "emerald"
 GOLDEN = LOCAL / "golden.ss0"
 
 
@@ -16,7 +16,7 @@ GOLDEN = LOCAL / "golden.ss0"
 def turn():
     roms = sorted(LOCAL.glob("*.gba"))
     if not roms or not GOLDEN.exists():
-        pytest.skip("needs a FireRed ROM and golden.ss0 in local/")
+        pytest.skip("needs an Emerald ROM and golden.ss0 in local/emerald/")
     battle = pytest.importorskip(
         "gen3fuzz.emu.battle", reason="emu extension not built", exc_type=ImportError
     )

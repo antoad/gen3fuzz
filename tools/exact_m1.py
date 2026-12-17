@@ -21,6 +21,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
+from gen3fuzz import decomp  # noqa: E402
 from gen3fuzz.cases.m1 import CASES  # noqa: E402
 from gen3fuzz.emu.battle import GameTurn  # noqa: E402
 from gen3fuzz.emu.coverage import ScriptCoverage  # noqa: E402
@@ -36,12 +37,12 @@ def main() -> int:
     ap.add_argument("--json")
     ap.add_argument("--show", type=int, default=2, help="differing seeds printed per case")
     args = ap.parse_args()
-    roms = sorted((ROOT / "local").glob("*.gba"))
+    roms = sorted(decomp.LOCAL_DIR.glob("*.gba"))
     cases = CASES if not args.cases else [c for c in CASES if c.name in args.cases.split(",")]
     rng = random.Random(1)
     out = {}
     with GameTurn(roms[0]) as turn, ShowdownEngine() as sd:
-        turn.load(ROOT / "local" / "golden.ss0")
+        turn.load(decomp.golden_path())
         runner = Runner(turn, turn.emu.save_state(), EventMapper(turn.sym, turn.emu.read),
                         ScriptCoverage(turn.sym, turn.emu.read), sd)
         for case in cases:

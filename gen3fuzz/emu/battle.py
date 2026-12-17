@@ -1,7 +1,7 @@
-"""Run one battle turn in FireRed from a golden savestate.
+"""Run one battle turn in Emerald from a golden savestate.
 
     turn = GameTurn(rom_path)
-    turn.load("local/golden.ss0")
+    turn.load("local/emerald/golden.ss0")
     turn.inject(state)          # BattleState, singles, battlers 0 and 1
     turn.seed(0x1234)
     result = turn.run_turn(player_move_slot=0)
@@ -65,7 +65,7 @@ class GameTurn:
         if symbols is None:
             revision = identify(Path(rom_path)).revision
             if revision is None:
-                raise ValueError(f"{rom_path} is not a known clean FireRed dump")
+                raise ValueError(f"{rom_path} is not a known clean Emerald dump")
             symbols = Symbols.load(revision)
         self.sym = symbols
         self.rom_path = Path(rom_path)

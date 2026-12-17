@@ -39,10 +39,35 @@ TABLES = {
 SKIP = re.compile(r"(^NUM_|_COUNT$|^FIRST_|^LAST_|_START$|_END$|^ITEMS_COUNT|^MOVES_COUNT)")
 
 
+ENUM = re.compile(r"\benum\s*\w*\s*\{(.*?)\}\s*;", re.S)
+MEMBER = re.compile(r"^([A-Z_][A-Z0-9_]*)\s*(?:=\s*(.+))?$")
+
+
+def header_text(path: Path) -> str:
+    """The header with enum members rewritten as #defines (pokeemerald's
+    items.h is an enum), so one parser reads both styles."""
+    text = path.read_text()
+    extra = []
+    for block in ENUM.findall(text):
+        block = re.sub(r"//.*", "", block)
+        block = re.sub(r"/\*.*?\*/", "", block, flags=re.S)
+        prev = None
+        for item in block.split(","):
+            m = MEMBER.match(item.strip())
+            if not m:
+                continue
+            name, expr = m.group(1), m.group(2)
+            if expr is None:
+                expr = "0" if prev is None else f"({prev}) + 1"
+            extra.append(f"#define {name} {expr}")
+            prev = name
+    return text + "\n" + "\n".join(extra) + "\n"
+
+
 def read_defines(paths: list[Path]) -> dict[str, int]:
     raw: dict[str, str] = {}
     for p in paths:
-        for line in p.read_text().splitlines():
+        for line in header_text(p).splitlines():
             m = DEFINE.match(line.strip())
             if m and "(" not in m.group(1):
                 raw[m.group(1)] = m.group(2)
@@ -80,7 +105,7 @@ def main() -> None:
     }
     for table, (header, prefix, drop) in TABLES.items():
         names = {}
-        text = decomp.source_path(f"include/constants/{header}").read_text()
+        text = header_text(decomp.source_path(f"include/constants/{header}"))
         for line in text.splitlines():
             m = DEFINE.match(line.strip())
             if not m:

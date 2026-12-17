@@ -37,10 +37,10 @@ def worker(index: int, args, inbox, outbox) -> None:
     from gen3fuzz.rngevents import EventMapper
     from gen3fuzz.showdown import ShowdownEngine
 
-    rom = sorted((ROOT / "local").glob("*.gba"))[0]
+    rom = decomp.rom_path()
     rng = random.Random(args.seed * 1000 + index)
     with GameTurn(rom) as turn, ShowdownEngine() as sd:
-        turn.load(ROOT / "local" / "golden.ss0")
+        turn.load(decomp.golden_path())
         golden = turn.emu.save_state()
         runner = Runner(turn, golden, EventMapper(turn.sym, turn.emu.read),
                         ScriptCoverage(turn.sym, turn.emu.read), sd)

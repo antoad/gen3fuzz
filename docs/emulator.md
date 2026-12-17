@@ -48,7 +48,7 @@ This writes `gen3fuzz/emu/_mgba.cp312-win_amd64.pyd` (gitignored).
 python -m pytest -m rom
 ```
 
-needs the ROM and `golden.ss0` in `local/`.
+needs the ROM and `golden.ss0` in `local/emerald/`.
 
 ## Savestates
 

@@ -136,10 +136,12 @@ C_PRELUDE = """
 #include <stdint.h>
 #include <string.h>
 typedef uint8_t u8; typedef uint16_t u16; typedef uint32_t u32; typedef int8_t s8;
+typedef u8 metloc_u8_t;  // pokeemerald: a u8 map section id
 #define MAX_MON_MOVES 4
 #define NUM_BATTLE_STATS 8
 #define POKEMON_NAME_LENGTH 10
 #define PLAYER_NAME_LENGTH 7
+#define CONTEST_RIBBON_BITS 3  // include/constants/pokemon.h
 #define max(a, b) ((a) >= (b) ? (a) : (b))
 """
 
@@ -153,7 +155,7 @@ int main(void) {
     b.hpIV = 1; b.attackIV = 2; b.defenseIV = 3; b.speedIV = 4; b.spAttackIV = 5;
     b.spDefenseIV = 31; b.isEgg = 1; b.abilityNum = 1;
     b.statStages[0] = 6; b.statStages[7] = -1;
-    b.ability = 0x11; b.type1 = 0x12; b.type2 = 0x13; b.pp[2] = 0x14;
+    b.ability = 0x11; b.types[0] = 0x12; b.types[1] = 0x13; b.pp[2] = 0x14;
     b.hp = 0x1516; b.level = 0x17; b.friendship = 0x18; b.maxHP = 0x191a; b.item = 0x1b1c;
     b.nickname[0] = 0x1d; b.ppBonuses = 0x1e; b.otName[7] = 0x1f;
     b.experience = 0x20212223; b.personality = 0x24252627; b.status1 = 0x28292a2b;

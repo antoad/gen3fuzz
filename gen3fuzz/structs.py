@@ -1,6 +1,6 @@
 """Byte layouts of the game structs gen3fuzz reads and writes.
 
-Layouts follow pret/pokefirered ``include/pokemon.h``. Everything is
+Layouts follow pret/pokeemerald ``include/pokemon.h``. Everything is
 little-endian, as on the GBA.
 
 * ``BattlePokemon`` (0x58 bytes): the unencrypted in-battle copy in
@@ -27,7 +27,7 @@ SECURE_SIZE = 48
 SUBSTRUCT_SIZE = 12
 
 # SUBSTRUCT_ORDER[personality % 24][t] = slot (0..3) where substruct type t lives.
-# Copied from GetSubstruct() in pret/pokefirered src/pokemon.c.
+# Copied from GetSubstruct() in pret/pokeemerald src/pokemon.c.
 SUBSTRUCT_ORDER = (
     (0, 1, 2, 3), (0, 1, 3, 2), (0, 2, 1, 3), (0, 3, 1, 2), (0, 2, 3, 1), (0, 3, 2, 1),
     (1, 0, 2, 3), (1, 0, 3, 2), (2, 0, 1, 3), (3, 0, 1, 2), (2, 0, 3, 1), (3, 0, 2, 1),

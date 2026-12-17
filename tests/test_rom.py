@@ -31,7 +31,7 @@ def test_require_revision_rejects_unknown(tmp_path):
 def test_local_rom_is_target_revision():
     from pathlib import Path
 
-    roms = sorted((Path(__file__).resolve().parent.parent / "local").glob("*.gba"))
+    roms = sorted(decomp.LOCAL_DIR.glob("*.gba"))
     if not roms:
-        pytest.skip("no ROM in local/")
+        pytest.skip("no ROM in local/emerald/")
     assert require_revision(roms[0]).revision == decomp.TARGET_REVISION

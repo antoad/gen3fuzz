@@ -13,6 +13,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
+from gen3fuzz import decomp  # noqa: E402
 from gen3fuzz.emu.battle import GameTurn  # noqa: E402
 from gen3fuzz.emu.coverage import ScriptCoverage  # noqa: E402
 from gen3fuzz.fuzz.diff import Runner  # noqa: E402
@@ -42,8 +43,8 @@ def main() -> int:
     key = "state" if args.original or "shrunk" not in doc else None
     state = BattleState.from_json(json.dumps(doc["state"] if key else doc["shrunk"]["state"]))
     seed = args.seed if args.seed is not None else doc["seed"]
-    with GameTurn(sorted((ROOT / "local").glob("*.gba"))[0]) as turn, ShowdownEngine() as sd:
-        turn.load(ROOT / "local" / "golden.ss0")
+    with GameTurn(decomp.rom_path()) as turn, ShowdownEngine() as sd:
+        turn.load(decomp.golden_path())
         runner = Runner(turn, turn.emu.save_state(), EventMapper(turn.sym, turn.emu.read),
                         ScriptCoverage(turn.sym, turn.emu.read), sd)
         r = runner.run(state, seed)

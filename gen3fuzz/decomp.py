@@ -1,4 +1,4 @@
-"""Pinned locations of pret/pokefirered files that gen3fuzz depends on.
+"""Pinned locations of pret/pokeemerald files that gen3fuzz depends on.
 
 The decomp is the source of truth for RAM addresses (the .sym files on its
 ``symbols`` branch) and for game constants (headers on ``master``). Files are
@@ -11,23 +11,24 @@ from __future__ import annotations
 
 from pathlib import Path
 
-REPO = "pret/pokefirered"
+REPO = "pret/pokeemerald"
 
-# Commit on the ``symbols`` branch holding pokefirered*.sym.
-SYMBOLS_COMMIT = "3b401eaf14f193946899eb7c056d5ac02a470126"
+# Commit on the ``symbols`` branch holding pokeemerald.sym.
+SYMBOLS_COMMIT = "34801648e774770df81fe27968075429778ebe31"
 # Commit on ``master`` used for headers and source.
-SOURCE_COMMIT = "ce6406d8c2eaf46d543c8a2606de0c3cb1951982"
+SOURCE_COMMIT = "6794a61d4d2d1efdc5a8002bd0fd05ac2a06f516"
 
-# The ROM revision gen3fuzz targets by default: FireRed (USA) 1.0. Both
-# revisions are supported; this only picks the default symbol table and the
+# The ROM gen3fuzz targets: Pokemon Emerald (USA). Its symbol table and the
 # hash that ``rom.require_revision`` expects.
-TARGET_REVISION = "firered_rev0"
+TARGET_REVISION = "emerald"
 
 # Symbol file for each supported ROM revision.
 SYMBOL_FILES = {
-    "firered_rev0": "pokefirered.sym",
-    "firered_rev1": "pokefirered_rev1.sym",
+    "emerald": "pokeemerald.sym",
 }
+
+# The user's ROM and golden savestate (gitignored).
+LOCAL_DIR_NAME = "emerald"
 
 # Source files read by tools/gen_tables.py and by the layout tests.
 SOURCE_FILES = [
@@ -44,7 +45,20 @@ SOURCE_FILES = [
 ]
 
 ROOT = Path(__file__).resolve().parent.parent
-CACHE_DIR = ROOT / "third_party" / "decomp"
+CACHE_DIR = ROOT / "third_party" / "decomp" / "pokeemerald"
+LOCAL_DIR = ROOT / "local" / LOCAL_DIR_NAME
+
+
+def rom_path() -> Path:
+    """The Emerald ROM in local/emerald/ (the first .gba there)."""
+    roms = sorted(LOCAL_DIR.glob("*.gba"))
+    if not roms:
+        raise FileNotFoundError(f"no .gba in {LOCAL_DIR}")
+    return roms[0]
+
+
+def golden_path() -> Path:
+    return LOCAL_DIR / "golden.ss0"
 
 
 def raw_url(commit: str, path: str) -> str:

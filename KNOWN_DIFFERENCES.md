@@ -1,5 +1,7 @@
 # Known differences: FireRed (USA 1.0) vs Pokémon Showdown `gen3`
 
+> **Emerald branch:** these were found and confirmed on FireRed (USA) 1.0, whose battle engine Emerald shares almost line for line. The pinned decomp references below are pokefirered's; each difference is being re-checked on Emerald.
+
 These are differences the fuzzer found and that were then checked in both sources. The game side is the pret/pokefirered decompilation pinned in `gen3fuzz/decomp.py`. The Showdown side is the `pokemon-showdown` npm package pinned in `adapters/showdown`. Each difference has a one-turn case in `docs/known_differences/`.
 
 ## Reproducing

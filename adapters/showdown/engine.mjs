@@ -343,7 +343,7 @@ function classify(battle, call) {
 // "Random() % d" (accuracy roll, damage roll, crit, para, thaw, 1/3
 // abilities, effect chance, turn counts: & 3 == % 4).
 const ANSWER_OVERRIDES = {
-  // AtkCanceller_UnableToUseMove: "if (Random() & 1)" lets the move go ahead.
+  // AtkCanceler_UnableToUseMove: "if (Random() & 1)" lets the move go ahead.
   // Showdown's randomChance(1, 2) means "acts" for confusion (gen4 mod
   // conditions.js) but "immobilized" for Attract (moves.js attract.onBeforeMove).
   confusion_self_hit: (raw, call) => call === 'randomChance' ? (raw & 1) === 1 : null,

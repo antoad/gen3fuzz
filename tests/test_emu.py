@@ -16,7 +16,7 @@ from gen3fuzz.symbols import Symbols
 
 pytestmark = pytest.mark.rom
 
-LOCAL = Path(__file__).resolve().parent.parent / "local"
+LOCAL = Path(__file__).resolve().parent.parent / "local" / "emerald"
 GOLDEN = LOCAL / "golden.ss0"
 
 
@@ -24,7 +24,7 @@ GOLDEN = LOCAL / "golden.ss0"
 def rom() -> Path:
     roms = sorted(LOCAL.glob("*.gba"))
     if not roms or not GOLDEN.exists():
-        pytest.skip("needs a FireRed ROM and golden.ss0 in local/")
+        pytest.skip("needs an Emerald ROM and golden.ss0 in local/emerald/")
     return roms[0]
 
 

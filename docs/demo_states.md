@@ -8,13 +8,13 @@ or chance formula, would not.
 ## Making them
 
 Needs the emulator setup from `docs/emulator.md` (ROM and `golden.ss0` in
-`local/`) and Node for the Showdown adapter.
+`local/emerald/`) and Node for the Showdown adapter.
 
 ```
 python tools/make_demo_state.py docs/known_differences/*.json
 ```
 
-This writes to `local/demos/` (gitignored, like every savestate):
+This writes to `local/emerald/demos/` (gitignored, like every savestate):
 
 - `<case>.ss0`: the savestate, in the frontend's own format (a PNG screenshot
   with the core state and the golden state's extdata in private chunks);
@@ -53,7 +53,7 @@ reloaded in a fresh emulator and replayed twice to check it.
 
 ## Watching one
 
-In mGBA: File > Load ROM (FireRed USA 1.0), then File > Load State File and
+In mGBA: File > Load ROM (Emerald USA), then File > Load State File and
 pick the `.ss0`. The turn plays straight away; press A if a message waits.
 Loading a state does not change the ROM's own save file unless the game
 saves.
@@ -61,8 +61,8 @@ saves.
 The player's HP is on screen. The opponent's healthbox only has a bar: to
 read its HP, open Tools > View memory and watch the 16-bit value at the
 opponent's `gBattleMons[1].hp` (`summary.json` gives both addresses; for
-FireRed USA 1.0 they are `0x02023C0C` for the player and `0x02023C64` for
+Emerald USA they are `0x02023C0C` for the player and `0x02023C64` for
 the opponent).
 
-`local/demos/README.md`, written with the demos, says for each case what
+`local/emerald/demos/README.md`, written with the demos, says for each case what
 happens on screen and which numbers to look at.

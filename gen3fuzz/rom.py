@@ -1,4 +1,4 @@
-"""Identify a FireRed/LeafGreen ROM from its header and hash.
+"""Identify a Gen 3 ROM from its header and hash.
 
 The harness only reads the user's ROM from local/; it never ships or writes one.
 """
@@ -11,13 +11,12 @@ from pathlib import Path
 
 from . import decomp
 
-# From pret/pokefirered's *.sha1 files.
+# From pret/pokeemerald's rom.sha1.
 KNOWN_SHA1 = {
-    "41cb23d8dccc8ebd7c649cd8fbb58eeace6e2fdc": "firered_rev0",
-    "dd5945db9b930750cb39d00c84da8571feebf417": "firered_rev1",
+    "f3ae088181bf583e55daf962a92bb46f4f1d07b7": "emerald",
 }
 
-GAME_CODES = {"BPRE": "firered", "BPGE": "leafgreen"}
+GAME_CODES = {"BPEE": "emerald", "BPRE": "firered", "BPGE": "leafgreen"}
 
 
 @dataclass(frozen=True)
@@ -29,7 +28,7 @@ class RomInfo:
 
     @property
     def revision(self) -> str | None:
-        """``firered_rev1`` etc. when the hash matches a known clean dump."""
+        """``emerald`` when the hash matches a known clean dump."""
         return KNOWN_SHA1.get(self.sha1)
 
 

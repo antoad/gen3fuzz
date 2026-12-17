@@ -1,7 +1,7 @@
 """Python face of the libmgba shim (see shim.h).
 
     emu = Emulator(rom_path)
-    emu.load_state_file("local/golden.ss0")
+    emu.load_state_file("local/emerald/golden.ss0")
     raw = emu.read(sym.gBattleMons.address, sym.gBattleMons.size)
     emu.run_frames(60)
 

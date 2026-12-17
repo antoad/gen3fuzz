@@ -590,7 +590,7 @@ class Runner:
     def focus_punch_flinch(self, state, game, game_end, res) -> str:
         """Focus Punch user flinched: the game uses no PP, Showdown does.
 
-        The game's flinch check (AtkCanceller_UnableToUseMove) runs before
+        The game's flinch check (AtkCanceler_UnableToUseMove) runs before
         Focus Punch's ppreduce. Showdown's focuspunch volatile refuses flinch
         (onTryAddVolatile), so the user loses focus after its PP is spent.
         Attributed when the only difference is that one PP.

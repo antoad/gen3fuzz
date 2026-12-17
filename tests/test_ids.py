@@ -14,8 +14,8 @@ def test_internal_species_index_differs_from_national_dex():
     assert ids.from_showdown("species", "treecko") == 277
 
 
-def test_firered_deoxys_is_attack_forme():
-    assert ids.to_showdown("species", ids.species()["DEOXYS"]) == "deoxysattack"
+def test_emerald_deoxys_is_speed_forme():
+    assert ids.to_showdown("species", ids.species()["DEOXYS"]) == "deoxysspeed"
 
 
 def test_ability_numbering_shift_after_cacophony():

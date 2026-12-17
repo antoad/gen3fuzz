@@ -16,7 +16,7 @@ and if the runner (gen3fuzz.fuzz.diff.Runner, game traced and compared with
 Showdown) gives the case's own verdict for it. The case's seed is tried
 first, then 1, 2, ...
 
-Writes local/demos/<case>.ss0 (the frontend's PNG format, with the golden
+Writes local/emerald/demos/<case>.ss0 (the frontend's PNG format, with the golden
 state's extdata) and <case>.png (the first screen) plus a JSON summary,
 and appends nothing to the repo: local/ is gitignored.
 """
@@ -31,6 +31,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
+from gen3fuzz import decomp  # noqa: E402
 from gen3fuzz.emu import savestate  # noqa: E402
 from gen3fuzz.emu.battle import PRESS, RELEASE, GameTurn, TurnError  # noqa: E402
 from gen3fuzz.emu.coverage import ScriptCoverage  # noqa: E402
@@ -87,9 +88,9 @@ def describe_end(problems: list[str]) -> str:
 
 
 def readme(items: list[dict]) -> str:
-    """local/demos/README.md: what each demo shows."""
+    """local/emerald/demos/README.md: what each demo shows."""
     out = ["# Demo savestates", "",
-           "Load the ROM (FireRed USA 1.0) in mGBA, then File > Load State File and pick a",
+           "Load the ROM (Emerald USA) in mGBA, then File > Load State File and pick a",
            "`.ss0`. The turn plays by itself; press A if a message waits. See",
            "`docs/demo_states.md` in the repo for how they are made.", "",
            "The player's HP is on screen. For the opponent's, open Tools > View memory",
@@ -121,11 +122,11 @@ def main() -> int:
     args = ap.parse_args()
     if args.out and len(args.cases) > 1:
         ap.error("--out takes one case")
-    rom = sorted((ROOT / "local").glob("*.gba"))[0]
-    golden_path = ROOT / "local" / "golden.ss0"
-    outdir = ROOT / "local" / "demos"
+    rom = decomp.rom_path()
+    golden_path = decomp.golden_path()
+    outdir = decomp.LOCAL_DIR / "demos"
     outdir.mkdir(parents=True, exist_ok=True)
-    summary_path = ROOT / "local" / "demos" / "summary.json"
+    summary_path = decomp.LOCAL_DIR / "demos" / "summary.json"
     summary = {s["case"]: s for s in json.loads(summary_path.read_text())} if summary_path.exists() else {}
     with GameTurn(rom) as turn, ShowdownEngine() as sd:
         extdata = turn.emu.load_state_file(golden_path).extdata

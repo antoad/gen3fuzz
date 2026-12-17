@@ -95,13 +95,11 @@ SITES: dict[str, list[Site]] = {
     # Relabelled by caller in to_events: turn_order or endturn_order.
     "GetWhoStrikesFirst": [Site("speed_tie", "active", lambda r: f"swap={r & 1}")] * 2,
     "HandleAction_UseMove": [Site("random_target", "attacker", lambda r: f"{r & 1}", exact=False)] * 4,
-    "TryRunFromBattle": [Site("run_chance", "active", lambda r: f"{r & 0xFF}", exact=False)],
-    "HandleAction_ThrowBait": [Site("safari", "active", exact=False)],
-    "HandleAction_ThrowRock": [Site("safari", "active", exact=False)],
+    "BattleStartClearSetData": [Site("turn_number_init", "active", exact=False)],  # battle start only
+    "TryRunFromBattle": [Site("run_chance", "active", lambda r: f"{r & 0xFF}", exact=False)] * 3,
     # battle_util.c
-    "AreAllMovesUnusable": [Site("random_target", "active", exact=False)],
     "DoBattlerEndTurnEffects": [Site("sleep_turns", "active", lambda r: f"turns={(r & 3) + 2}")],
-    "AtkCanceller_UnableToUseMove": [
+    "AtkCanceler_UnableToUseMove": [
         Site("thaw", "attacker", _chance(1, 5, "thaw", "stays frozen")),
         # "if (Random() & 1)" takes the branch that lets the move go ahead.
         Site("confusion_self_hit", "attacker", lambda r: "acts" if r & 1 else "hits itself"),
@@ -154,14 +152,14 @@ SITES: dict[str, list[Site]] = {
         Site("multihit_high", "attacker", lambda r: f"hits={(r & 3) + 2}"),
     ],
     "TryDoForceSwitchOut": [Site("roar_level_check", "attacker", exact=False)],
-    "Cmd_forcerandomswitch": [Site("roar_pick", "target", exact=False)] * 3,
+    "Cmd_forcerandomswitch": [Site("roar_pick", "target", exact=False)],
     "Cmd_tryconversiontypechange": [Site("conversion_pick", "attacker", exact=False)],
     "Cmd_tryKO": [
         Site("focus_band", "target", _pct),
         Site("ohko", "attacker", _pct, exact=False),
         Site("ohko", "attacker", _pct, exact=False),
     ],
-    "Cmd_metronome": [Site("metronome_pick", "attacker", exact=False)],
+    "Cmd_metronome": [Site("metronome_pick", "attacker", exact=False)] * 2,
     "Cmd_psywavedamageeffect": [Site("psywave", "attacker", exact=False)],
     "Cmd_disablelastusedattack": [Site("disable_turns", "target", lambda r: f"turns={(r & 3) + 2}")],
     "Cmd_trysetencore": [Site("encore_turns", "target", lambda r: f"turns={(r & 3) + 3}")],
@@ -171,11 +169,11 @@ SITES: dict[str, list[Site]] = {
     "Cmd_presentdamagecalculation": [Site("present", "attacker", exact=False)],
     "Cmd_magnitudedamagecalculation": [Site("magnitude", "attacker", exact=False)],
     "Cmd_assistattackselect": [Site("assist_pick", "attacker", exact=False)],
-    "Cmd_pickup": [Site("pickup", "active", exact=False)] * 2,
+    "Cmd_pickup": [Site("pickup", "active", exact=False)] * 3,
     "Cmd_handleballthrow": [Site("ball_shake", "target", exact=False)],
 }
 
-# Every other function in the ROM that calls Random() (184 in rev0, found by
+# Every other function in the ROM that calls Random() (found by
 # scanning for BLs) is outside the battle engine: overworld, contests, union
 # room... A draw from one of those during a turn is "unknown".
 IGNORED_FUNCTIONS = {

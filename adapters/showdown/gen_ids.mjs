@@ -17,8 +17,8 @@ const toID = s => s.toLowerCase().replace(/[^a-z0-9]/g, '');
 // Game names whose Showdown id is not the obvious one.
 const OVERRIDES = {
   species: {
-    // FireRed's Deoxys is the Attack Forme (LeafGreen: Defense, Emerald: Speed).
-    DEOXYS: 'deoxysattack',
+    // Emerald's Deoxys is the Speed Forme (FireRed: Attack, LeafGreen: Defense).
+    DEOXYS: 'deoxysspeed',
     UNOWN_EMARK: 'unownexclamation',
     UNOWN_QMARK: 'unownquestion',
   },
