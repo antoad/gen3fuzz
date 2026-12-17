@@ -96,3 +96,6 @@ This section is not a complete list of tasks, only including immediate tasks tha
   - FireRed only: King's Rock's threshold is battler 0's item param (ItemBattleEffects called with battler 0): the opponent's King's Rock never flinches unless the player holds an item with a param. Emerald uses the attacker's own param, as Showdown does.
   - A move bounced by Magic Coat rolls accuracy once in the game (reflected before accuracycheck); Showdown rolls the user's accuracy, then the bounced move's again.
   - On a speed tie, end-of-turn effects run per battler in the game but per effect in Showdown (all poison before any trapping damage).
+  - Found on Emerald (pokefirered has the same code): a Lansat Berry is not eaten while its holder already has Focus Energy (HOLD_EFFECT_CRITICAL_UP checks STATUS2_FOCUS_ENERGY); Showdown eats it anyway.
+  - Found on Emerald (pokefirered has the same code): a failed Counter or Mirror Coat ignores the foe's Pressure (ppNotAffectedByPressure), spending 1 PP; Showdown spends 2.
+* Future Sight and Doom Desire are left out of fuzzing: Showdown keeps the attack as a slot condition the adapter does not read and draws a damage roll the game does not.

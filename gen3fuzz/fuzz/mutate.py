@@ -36,6 +36,11 @@ EXCLUDED_EFFECTS = {
     # two-turn moves and switching: the turn driver runs one turn of singles with no bench
     "RAZOR_WIND", "SOLAR_BEAM", "SKY_ATTACK", "SKULL_BASH", "SEMI_INVULNERABLE", "BIDE",
     "BATON_PASS", "TELEPORT",
+    # Future Sight and Doom Desire: the game marks the attack as a side status
+    # (SIDE_STATUS_FUTUREATTACK), Showdown keeps it as a slot condition the
+    # adapter does not read, and Showdown draws a damage roll the game does not
+    # (it computes the damage when the move is used). Not comparable yet.
+    "FUTURE_SIGHT",
 }
 EXCLUDED_MOVES = {"STRUGGLE"}
 # In a regular (non-link) trainer battle the opponent cannot take or swap the

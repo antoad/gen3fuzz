@@ -243,6 +243,8 @@ class Runner:
                  or self.focus_punch_flinch(state, game, result.state, res)
                  or self.shell_bell_substitute(state, result.state, res)
                  or self.stat_berry_max_stage(state, result.state, res)
+                 or self.lansat_focus_energy(result.state, res)
+                 or self.pressure_failed_counter(state, result.state, res)
                  or self.known_cause(state, seed, game, layer, result.state, res))
         if known:
             return dataclasses.replace(r, outcome="known", reason=known)
@@ -557,6 +559,57 @@ class Runner:
             return ""
         eaten = any(line.startswith(f"|-enditem|p{side + 1}a: ") and line.endswith("|[eat]") for line in res.log)
         return "stat_berry_max_stage" if eaten else ""
+
+    def lansat_focus_energy(self, game_end, res) -> str:
+        """Lansat Berry with Focus Energy already set.
+
+        ItemBattleEffects' HOLD_EFFECT_CRITICAL_UP (battle_util.c) eats the
+        berry only if the holder's status2 lacks STATUS2_FOCUS_ENERGY, so a
+        pumped holder keeps it. Showdown's lansatberry onUpdate eats it at a
+        quarter HP whatever, and its focusenergy volatile fails. Matched when
+        the only difference is that berry, still held in the game (with Focus
+        Energy) and eaten in the Showdown log.
+        """
+        diff = end_diff(game_end, res.state)
+        if len(diff) != 1 or not diff[0][0].endswith(".item") or diff[0][2] != "NONE":
+            return ""
+        side = "PO".index(diff[0][0][0])
+        mon = game_end.sides[side].party[0]
+        item = self.data.items.get(mon.item)
+        if not item or item.hold_effect != "CRITICAL_UP":
+            return ""
+        if not mon.status2 & ids.game()["status2"]["FOCUS_ENERGY"]:
+            return ""
+        eaten = any(line.startswith(f"|-enditem|p{side + 1}a: ") and line.endswith("|[eat]") for line in res.log)
+        return "lansat_focus_energy" if eaten else ""
+
+    def pressure_failed_counter(self, state, game_end, res) -> str:
+        """A failed Counter or Mirror Coat ignores the target's Pressure.
+
+        Cmd_counterdamagecalculator and Cmd_mirrorcoatdamagecalculator set
+        ppNotAffectedByPressure when there is nothing to return, so
+        BattleScript_FailedFromAtkString's ppreduce takes 1 PP. Showdown's
+        Pressure (onDeductPP) takes one more whether the move fails or not.
+        Matched when the only difference is that user's PP, one more in the
+        game, its move is Counter or Mirror Coat, the foe has Pressure, and the
+        move dealt no damage in Showdown.
+        """
+        diff = end_diff(game_end, res.state)
+        if len(diff) != 1 or not diff[0][0].endswith(".pp") or diff[0][1] != diff[0][2] + 1:
+            return ""
+        side = "PO".index(diff[0][0][0])
+        mon, foe = state.sides[side].party[0], state.sides[1 - side].party[0]
+        move = self.data.moves.get(mon.moves[0].move)
+        if move is None or move.effect not in ("COUNTER", "MIRROR_COAT") or foe.ability != "PRESSURE":
+            return ""
+        me, them = f"p{side + 1}a: ", f"p{2 - side}a: "
+        used = [i for i, line in enumerate(res.log) if line.startswith(f"|move|{me}")]
+        if not used:
+            return ""
+        after = res.log[used[0] + 1:]
+        end = next((i for i, line in enumerate(after) if line.startswith("|move|") or line == "|"), len(after))
+        hit = any(line.startswith(f"|-damage|{them}") and "[from]" not in line for line in after[:end])
+        return "" if hit else "pressure_failed_counter"
 
     def focus_punch_flinch(self, state, game, game_end, res) -> str:
         """Focus Punch user flinched: the game uses no PP, Showdown does.

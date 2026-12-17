@@ -1,0 +1,153 @@
+{
+ "difference": "pressure_failed_counter",
+ "seed": 1669442902,
+ "choices": [
+  "move 1",
+  "move 1"
+ ],
+ "state": {
+  "sides": [
+   {
+    "party": [
+     {
+      "species": "ENTEI",
+      "level": 100,
+      "moves": [
+       {
+        "move": "TACKLE",
+        "pp": 35,
+        "pp_ups": 0
+       }
+      ],
+      "hp": 363,
+      "max_hp": 363,
+      "stats": {
+       "atk": 241,
+       "def": 179,
+       "spe": 248,
+       "spa": 184,
+       "spd": 185
+      },
+      "ability": "PRESSURE",
+      "types": [
+       "FIRE",
+       "FIRE"
+      ],
+      "item": "NONE",
+      "personality": 2232699363,
+      "ot_id": 0,
+      "ivs": [
+       23,
+       6,
+       4,
+       21,
+       20,
+       30
+      ],
+      "evs": [
+       0,
+       0,
+       0,
+       0,
+       0,
+       0
+      ],
+      "ability_num": 0,
+      "friendship": 255,
+      "status": {
+       "kind": null,
+       "counter": 0
+      },
+      "stages": {
+       "atk": 0,
+       "def": 0,
+       "spe": 0,
+       "spa": 0,
+       "spd": 0,
+       "acc": 0,
+       "eva": 0
+      },
+      "status2": 0,
+      "status3": 0
+     }
+    ],
+    "active": [
+     0
+    ],
+    "side_status": 0
+   },
+   {
+    "party": [
+     {
+      "species": "HOOTHOOT",
+      "level": 64,
+      "moves": [
+       {
+        "move": "MIRROR_COAT",
+        "pp": 2,
+        "pp_ups": 0
+       }
+      ],
+      "hp": 166,
+      "max_hp": 166,
+      "stats": {
+       "atk": 55,
+       "def": 56,
+       "spe": 77,
+       "spa": 48,
+       "spd": 96
+      },
+      "ability": "INSOMNIA",
+      "types": [
+       "NORMAL",
+       "FLYING"
+      ],
+      "item": "NONE",
+      "personality": 2102555148,
+      "ot_id": 0,
+      "ivs": [
+       25,
+       19,
+       21,
+       13,
+       6,
+       19
+      ],
+      "evs": [
+       0,
+       0,
+       0,
+       0,
+       0,
+       0
+      ],
+      "ability_num": 0,
+      "friendship": 255,
+      "status": {
+       "kind": null,
+       "counter": 0
+      },
+      "stages": {
+       "atk": 0,
+       "def": 0,
+       "spe": 0,
+       "spa": 0,
+       "spd": 0,
+       "acc": 0,
+       "eva": 0
+      },
+      "status2": 0,
+      "status3": 0
+     }
+    ],
+    "active": [
+     0
+    ],
+    "side_status": 0
+   }
+  ],
+  "weather": 0,
+  "format": "singles"
+ },
+ "note": "Hoothoot's Mirror Coat fails against Entei (Pressure), which used a physical move. The game spends 1 PP (Cmd_mirrorcoatdamagecalculator sets ppNotAffectedByPressure before failing); Showdown spends 2."
+}

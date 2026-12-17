@@ -5,7 +5,7 @@
 > - #1 `effect_chance_le`: Emerald's `Cmd_seteffectwithchance` tests `Random() % 100 < percentChance`, as Showdown does (40/40 seeds agree).
 > - #20 `kings_rock_param`: Emerald's `ItemBattleEffects` compares the roll with the attacker's own King's Rock param (`atkHoldEffectParam`), as Showdown does (40/40 seeds agree).
 >
-> The runner on this branch no longer applies these two rules.
+> The runner on this branch no longer applies these two rules. #22 and #23 were found on Emerald; their references are pokeemerald's.
 
 These are differences the fuzzer found and that were then checked in both sources. The game side is the pret/pokefirered decompilation pinned in `gen3fuzz/decomp.py`. The Showdown side is the `pokemon-showdown` npm package pinned in `adapters/showdown`. Each difference has a one-turn case in `docs/known_differences/`.
 
@@ -67,6 +67,8 @@ Pass `--seed N` to try other seeds on the same state.
 | 19 | `kings_rock_multihit_extra` | After a multi-hit move, `BattleScript_MultiHitEnd`'s `moveendfrom MOVEEND_IMMUNITY_ABILITIES` runs the King's Rock check once more (each hit already ran it through `moveendto MOVEEND_NEXT_TARGET`), with `gBattleMoveDamage` still set. | One King's Rock roll per hit. | Jumpluff with King's Rock, Comet Punch (5 hits) into Smeargle: a 6th roll of 7 flinches Smeargle in the game; in Showdown Smeargle moves. |
 | 20 | `kings_rock_param` | `ItemBattleEffects(ITEMEFFECT_KINGSROCK_SHELLBELL, 0, ...)` compares the roll with `battlerHoldEffectParam`, which is read from battler 0 (the player), not the attacker. The opponent's King's Rock flinches on `roll < param of the player's item`: never if the player holds nothing. | 10% for whoever holds it. | The opponent's Squirtle with King's Rock hits the player's itemless Pidgey with Surf, King's Rock roll 6: no flinch in the game (6 < 0 is false), so Pidgey uses Rain Dance; Showdown flinches Pidgey. |
 | 21 | `magic_coat_accuracy` | Magic Coat reflects in `attackcanceler`, before `accuracycheck` (`BattleScript_EffectPoison` etc.), so a bounced move rolls accuracy once, for the reflector. | The user's accuracy is rolled first (`hitStepAccuracy`), then `magiccoat.onTryHit` bounces the move and the bounced move rolls accuracy again: a 75% move lands 56% of the time. | Persian's Magic Coat against Pidgey's Poison Powder: the game rolls 58 (hit) and poisons Pidgey; Showdown's first roll misses and Pidgey stays healthy. |
+| 22 | `lansat_focus_energy` | Found on Emerald. `ItemBattleEffects`, `case HOLD_EFFECT_CRITICAL_UP` (pokeemerald `src/battle_util.c`) eats a Lansat Berry only if the holder's `status2` lacks `STATUS2_FOCUS_ENERGY`, so a holder already pumped keeps it. pokefirered has the same check, so FireRed very likely does too (not run there). | `lansatberry.onUpdate` eats it at a quarter HP whatever; the `focusenergy` volatile then fails. | Regirock with Focus Energy and a Lansat Berry drops to 52/278 from Sky Uppercut: the game keeps the berry, Showdown eats it. |
+| 23 | `pressure_failed_counter` | Found on Emerald. When there is nothing to return, `Cmd_counterdamagecalculator` and `Cmd_mirrorcoatdamagecalculator` (pokeemerald `src/battle_script_commands.c`) set `gSpecialStatuses[attacker].ppNotAffectedByPressure` before jumping to `BattleScript_FailedFromAtkString`, whose `ppreduce` then takes 1 PP. pokefirered has the same code. | Pressure's `onDeductPP` takes one more PP whether the move fails or not. | Hoothoot's Mirror Coat (2 PP) fails against Entei (Pressure), which used Tackle: 1 PP left in the game, 0 in Showdown. |
 
 ## How the fuzzer handles these
 
@@ -74,14 +76,14 @@ Pass `--seed N` to try other seeds on the same state.
 
 **Proven by re-run.** The runner re-runs Showdown on the same draws with the game's rule applied. It reports the cause only if the end states then agree.
 
-- **#1 effect chance:** a roll exactly equal to the chance is moved down by one.
+- **#1 effect chance** (FireRed branch only): a roll exactly equal to the chance is moved down by one.
 - **#5 accuracy stages:** the game's threshold is computed (including Compound Eyes, Hustle and BrightPowder), and Showdown's accuracy roll is forced to the game's hit or miss.
 - **#3 Twineedle:** Showdown's extra per-hit poison rolls are answered "does not fire".
 - **#11 speed rounding:** Showdown is re-run with a Speed stat that gives the game's truncated speed.
 - **#13 type-boost items:** Showdown is re-run without the item and with the game's truncated boosted Attack or Sp. Atk (rounding can skip the game's value: Attack 76 gives 83 in the game, Showdown gives 82 or 84).
 - **#18 Focus Band:** once Showdown's band has activated on a target, its later rolls that turn are answered "activates".
 - **#19 King's Rock after a multi-hit move:** re-run without the game's extra roll; if that roll flinched, the end difference is attributed (`~`).
-- **#20 King's Rock threshold:** Showdown's roll is answered with the game's decision (battler 0's item param).
+- **#20 King's Rock threshold** (FireRed branch only): Showdown's roll is answered with the game's decision (battler 0's item param).
 - **#21 Magic Coat accuracy:** when Showdown's log shows Magic Coat and it made an accuracy roll the game has no counterpart for, that roll (the user's, before the bounce) is forced to hit.
 - **#16 crash damage crit:** Showdown's crash-damage crit roll is answered "no crit".
 
@@ -91,6 +93,8 @@ Pass `--seed N` to try other seeds on the same state.
 - **#4 Shed Skin:** the adapter (`adapters/showdown/engine.mjs`) answers Showdown's roll with the game's rule.
 - **#9 battle-end residual:** recognised from the Showdown log, by residual damage after the battle was decided.
 - **#17 stat berry at +6:** recognised when the only difference is a pinch stat berry the game kept, with that stat at +6, and the Showdown log shows it eaten.
+- **#22 Lansat Berry:** recognised the same way: a Lansat Berry the game kept on a holder with Focus Energy, eaten in the Showdown log.
+- **#23 Pressure on a failed Counter / Mirror Coat:** recognised when the only difference is one more PP left in the game on a Counter or Mirror Coat user whose foe has Pressure, and the move dealt no damage in Showdown.
 
 **Attributed, reported with a `~` prefix.** These come from Showdown's damage formula, so the runner can't re-run them. It names #6, #7 and #2 only when nothing but HP differs, by at most `HP_SLACK` (4), on the side hit by a move the cause applies to. It names #15 when only a Shell Bell holder's HP differs (the game's higher) and Showdown logs a hit on a Substitute, or the Substitute breaking. It names #14 when the only difference is one PP on a Focus Punch user that a flinching move or King's Rock hit, and Showdown logs it losing focus. It names #8 and #12 when there is residual damage and either priority let the slower Pokémon act first or the speeds tie.
 

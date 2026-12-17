@@ -1,0 +1,153 @@
+{
+ "difference": "lansat_focus_energy",
+ "seed": 4056999779,
+ "choices": [
+  "move 1",
+  "move 1"
+ ],
+ "state": {
+  "sides": [
+   {
+    "party": [
+     {
+      "species": "REGIROCK",
+      "level": 100,
+      "moves": [
+       {
+        "move": "TRIPLE_KICK",
+        "pp": 6,
+        "pp_ups": 0
+       }
+      ],
+      "hp": 93,
+      "max_hp": 278,
+      "stats": {
+       "atk": 242,
+       "def": 425,
+       "spe": 117,
+       "spa": 122,
+       "spd": 231
+      },
+      "ability": "CLEAR_BODY",
+      "types": [
+       "ROCK",
+       "ROCK"
+      ],
+      "item": "LANSAT_BERRY",
+      "personality": 434161302,
+      "ot_id": 0,
+      "ivs": [
+       8,
+       15,
+       20,
+       25,
+       17,
+       26
+      ],
+      "evs": [
+       0,
+       0,
+       0,
+       0,
+       0,
+       0
+      ],
+      "ability_num": 0,
+      "friendship": 255,
+      "status": {
+       "kind": null,
+       "counter": 0
+      },
+      "stages": {
+       "atk": 0,
+       "def": 0,
+       "spe": 0,
+       "spa": 0,
+       "spd": 0,
+       "acc": 0,
+       "eva": 0
+      },
+      "status2": 1048576,
+      "status3": 0
+     }
+    ],
+    "active": [
+     0
+    ],
+    "side_status": 0
+   },
+   {
+    "party": [
+     {
+      "species": "MARSHTOMP",
+      "level": 78,
+      "moves": [
+       {
+        "move": "SKY_UPPERCUT",
+        "pp": 15,
+        "pp_ups": 0
+       }
+      ],
+      "hp": 221,
+      "max_hp": 221,
+      "stats": {
+       "atk": 150,
+       "def": 122,
+       "spe": 105,
+       "spa": 155,
+       "spd": 122
+      },
+      "ability": "TORRENT",
+      "types": [
+       "WATER",
+       "GROUND"
+      ],
+      "item": "NONE",
+      "personality": 3185169424,
+      "ot_id": 0,
+      "ivs": [
+       31,
+       16,
+       10,
+       29,
+       10,
+       11
+      ],
+      "evs": [
+       0,
+       0,
+       0,
+       0,
+       252,
+       0
+      ],
+      "ability_num": 0,
+      "friendship": 255,
+      "status": {
+       "kind": null,
+       "counter": 0
+      },
+      "stages": {
+       "atk": 0,
+       "def": 0,
+       "spe": 0,
+       "spa": 0,
+       "spd": 0,
+       "acc": 0,
+       "eva": 0
+      },
+      "status2": 0,
+      "status3": 0
+     }
+    ],
+    "active": [
+     0
+    ],
+    "side_status": 0
+   }
+  ],
+  "weather": 0,
+  "format": "singles"
+ },
+ "note": "Regirock with Focus Energy already set holds a Lansat Berry and drops below a quarter of its HP. The game keeps the berry (HOLD_EFFECT_CRITICAL_UP needs Focus Energy unset); Showdown eats it and the Focus Energy fails."
+}
