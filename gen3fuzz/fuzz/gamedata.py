@@ -85,6 +85,23 @@ class GameData:
             b = raw[num * ITEM_SIZE:(num + 1) * ITEM_SIZE]
             self.items[name] = Item(name, hold_name.get(b[ITEM_HOLD_EFFECT], "NONE"), b[ITEM_HOLD_EFFECT + 1])
 
+        # gTypeEffectiveness: (attacking, defending, x10) triples in the order
+        # ModulateDmgByType applies them; 0xFE separates the Foresight-ignorable
+        # entries, 0xFF ends the table.
+        raw = read(sym["gTypeEffectiveness"].address, sym["gTypeEffectiveness"].size)
+        self.type_chart: list[tuple[str, str, int]] = []
+        for i in range(0, len(raw) - 2, 3):
+            if raw[i] == 0xFF:
+                break
+            if raw[i] == 0xFE:
+                continue
+            self.type_chart.append((type_name[raw[i]], type_name[raw[i + 1]], raw[i + 2]))
+
+    def type_entries(self, move_type: str, types: tuple[str, str]) -> list[int]:
+        """The type-table multipliers (x10) the game applies, in its order."""
+        return [m for a, d, m in self.type_chart
+                if a == move_type and (d == types[0] or (d == types[1] and types[1] != types[0]))]
+
     @classmethod
     def load(cls, rom_path: str | Path, sym: Symbols | None = None) -> "GameData":
         return cls(Path(rom_path).read_bytes(), sym or Symbols.load())

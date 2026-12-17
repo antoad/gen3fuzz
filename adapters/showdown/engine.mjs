@@ -373,7 +373,12 @@ class ScriptedPRNG {
       && (e.move == null || move == null || e.move === move);
     const index = NOOP_LABELS.has(label) ? -1 : this.script.findIndex(fits);
     let result = null;
-    if (index >= 0) result = answer(label, this.script[index].raw, call, args);
+    if (index >= 0) {
+      const entry = this.script[index];
+      // A known-cause re-run may force a chance draw to the game's decision.
+      result = entry.force !== undefined && call === 'randomChance'
+        ? entry.force : answer(label, entry.raw, call, args);
+    }
     const scripted = result !== null;
     if (scripted) this.script[index].used = true;
     else result = fallback();

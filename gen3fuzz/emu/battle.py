@@ -67,6 +67,7 @@ class GameTurn:
                 raise ValueError(f"{rom_path} is not a known clean FireRed dump")
             symbols = Symbols.load(revision)
         self.sym = symbols
+        self.rom_path = Path(rom_path)
         self.emu = Emulator(rom_path)
 
     def close(self) -> None:
