@@ -74,3 +74,23 @@ def test_m1_case_runs_in_showdown(sd, name):
     state = BY_NAME[name].build()
     result = sd.run_turn(state, 3)
     assert result.state.sides[0].party[0].hp <= state.sides[0].party[0].max_hp
+
+
+@pytest.mark.parametrize("bit", [0, 1])
+def test_speed_tie_follows_the_game_bit(sd, bit):
+    """GetWhoStrikesFirst swaps a tied pair when Random() & 1 is set."""
+    from gen3fuzz.cases.m1 import battle
+    from gen3fuzz.cases.m1 import mon as case_mon
+
+    state = battle(case_mon("SNORLAX", "TACKLE", item="LEFTOVERS", hp=150),
+                   case_mon("MEOWTH", "TACKLE", item="LEFTOVERS", hp=150))
+    script = [{"label": "turn_order", "raw": 0x1234 | bit}, {"label": "endturn_order", "raw": 0x5678 | bit}]
+    res = sd.run_turn(state, 1, script=script)
+    draws = [(d["label"], d["scripted"]) for d in res.raw["draws"] if not d["noop"]]
+    assert ("turn_order", True) in draws and ("endturn_order", True) in draws
+    assert not any(label.startswith(("speed_tie", "unknown")) for label, _ in draws)
+    assert res.raw["unused"] == []
+    movers = [line.split("|")[2][:3] for line in res.log if line.startswith("|move|")]
+    healed = [line.split("|")[2][:3] for line in res.log if line.startswith("|-heal|")]
+    first = ["p1a", "p2a"][bit]
+    assert movers[0] == first and healed[0] == first

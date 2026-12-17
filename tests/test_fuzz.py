@@ -86,15 +86,17 @@ def test_mutator_keeps_states_representable(data):
 
     m = Mutator(data, random.Random(3))
     s = m.random_state()
+    ties = 0
     for _ in range(300):
-        s, _ops = m.mutate(s)
+        s, ops = m.mutate(s)
         a, b = (side.party[0] for side in s.sides)
         assert a.level == PLAYER_LEVEL
-        assert effective_speed(a) != effective_speed(b)
+        ties += effective_speed(a) == effective_speed(b)
         for x in (a, b):
             assert 1 <= x.hp <= x.max_hp and x.moves[0].pp >= 1
             assert data.moves[x.moves[0].move].effect not in EXCLUDED_EFFECTS
         BattleState.from_json(s.to_json())
+    assert ties > 0
 
 
 @pytest.mark.rom

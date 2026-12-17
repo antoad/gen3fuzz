@@ -23,7 +23,12 @@ from dataclasses import dataclass, field
 from .. import ids
 from ..rngevents import CRIT_FIRST_MOVES, QUICK_CLAW
 from ..state import BattleState
+from .mutate import effective_speed
 
+# Draws compared by their effect on the end state, not by position: the game
+# draws the end-of-turn speed tie once, Showdown once per tied Residual group
+# (or, when the moves' priorities differ, where the game draws nothing).
+ORDER_ONLY = {"endturn_order"}
 FIELDS = ("hp", "status", "counter", "stages", "pp", "item", "species", "ability")
 
 
@@ -205,7 +210,7 @@ class Runner:
         if not layer:
             return r
         unscripted = [d["label"] for d in res.raw["draws"] if not d["scripted"] and not d.get("noop")]
-        unlabelled = [lbl for lbl in unscripted if lbl.startswith("unknown:") or lbl == "speed_tie"]
+        unlabelled = [lbl for lbl in unscripted if lbl.startswith("unknown:")]
         if unlabelled:
             return dataclasses.replace(r, outcome="skip", reason="showdown_unlabelled:" + unlabelled[0])
         if not layer.startswith("end"):
@@ -218,8 +223,8 @@ class Runner:
         return dataclasses.replace(r, outcome="mismatch", reason=layer)
 
     def compare(self, game, res, game_end: BattleState, script_override=None):
-        draws = [d for d in res.raw["draws"] if not d.get("noop")]
-        g_labels = [e.label for e in game]
+        draws = [d for d in res.raw["draws"] if not d.get("noop") and d["label"] not in ORDER_ONLY]
+        g_labels = [e.label for e in game if e.label not in ORDER_ONLY]
         s_labels = [d["label"] for d in draws]
         unused = list(res.raw["unused"])
         acc_miss = any(d["label"] == "accuracy" and d["result"] is False for d in draws)
@@ -407,6 +412,8 @@ class Runner:
         prio = [getattr(self.data.moves.get(m.moves[0].move), "priority", 0) for m in mons]
         if prio[0] == prio[1]:
             return ""
+        if effective_speed(mons[0]) == effective_speed(mons[1]):
+            return "~residual_order"  # Showdown shuffles the tie; the game goes by priority
         faster = 0 if mons[0].stats["spe"] > mons[1].stats["spe"] else 1
         return "~residual_order" if prio[faster] < prio[1 - faster] else ""
 

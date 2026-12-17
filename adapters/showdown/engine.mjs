@@ -219,7 +219,7 @@ function runTurn({state, seed, choices, script, quick_claw_roll: quickClaw}) {
     seed: battle.prngSeed ?? scripted?.base.startingSeed ?? null,
     ended: battle.ended,
     winner: battle.ended ? battle.winner : null,
-    ...(scripted ? {draws: scripted.draws, unused: scripted.script.filter(e => !e.used).map(e => e.label)} : {}),
+    ...(scripted ? {draws: scripted.draws, unused: scripted.script.filter(e => !e.used && !REUSABLE_LABELS.has(e.label)).map(e => e.label)} : {}),
   };
 }
 
@@ -273,7 +273,19 @@ for (const method of ['addVolatile', 'setStatus']) {
 //  self_drop: battle-actions selfDrops rolls random(100) for a move's `self`
 //    boosts (Overheat, Superpower) even with no chance; the game applies
 //    them with no draw.
-const NOOP_LABELS = new Set(['self_drop']);
+//  tie_other: speedSort ties outside the turn order and the residual order
+//    (eachEvent('Update'), event handlers); the game orders those by battler
+//    or by the turn order, with no draw.
+const NOOP_LABELS = new Set(['self_drop', 'tie_other']);
+
+// Speed ties. The game draws "Random() & 1" in GetWhoStrikesFirst twice per
+// turn: once for the action order (SetActionsAndBattlersTurnOrder) and once
+// more for the end-of-turn order (DoFieldEndTurnEffects, ENDTURN_ORDER), and
+// swaps the pair when the bit is set. Showdown shuffles every tied group of
+// a speedSort: the queue sort maps to turn_order, each Residual group to
+// endturn_order. One game decision orders all of Showdown's residual groups,
+// so endturn_order entries are reused rather than consumed.
+const REUSABLE_LABELS = new Set(['endturn_order']);
 
 function stackNames() {
   const old = Error.stackTraceLimit;
@@ -288,7 +300,12 @@ const secondaryDraws = new WeakMap();
 function classify(battle, call) {
   const names = stackNames();
   const has = n => names.includes(n);
-  if (call === 'shuffle' && has('speedSort')) return 'speed_tie';
+  if (call === 'shuffle' && has('speedSort')) {
+    const sorter = names[names.indexOf('speedSort') + 1];
+    if (sorter === 'sort') return 'turn_order'; // BattleQueue.sort
+    if (sorter === 'fieldEvent') return 'endturn_order'; // Residual
+    return 'tie_other';
+  }
   if (has('endTurn') && call === 'randomChance') return 'turn_number'; // gen 3 quickClawRoll
   if (has('randomizer')) return 'damage_roll';
   const key = `${battle.effect?.id}/${battle.event?.id}`;
@@ -343,6 +360,9 @@ function answer(label, raw, call, args) {
     if (v !== null) return v;
   }
   if (call === 'randomChance') return raw % args[1] < args[0];
+  // One step of PRNG.shuffle: the index swapped into place, from [start, end).
+  // For a pair that is start + (raw & 1): swap when the game's bit is set.
+  if (call === 'shuffle') return args[0] + raw % (args[1] - args[0]);
   if (call === 'random' && args[0] !== undefined) {
     if (args[1]) return args[0] + raw % (args[1] - args[0]);
     return raw % args[0];
@@ -368,7 +388,7 @@ class ScriptedPRNG {
     // move's event.
     const battler = this.battle.activePokemon?.side?.n ?? null;
     const move = this.battle.activeMove?.id ?? null;
-    const fits = e => !e.used && e.label === label
+    const fits = e => (!e.used || REUSABLE_LABELS.has(e.label)) && e.label === label
       && (e.battler == null || battler == null || e.battler === battler)
       && (e.move == null || move == null || e.move === move);
     const index = NOOP_LABELS.has(label) ? -1 : this.script.findIndex(fits);
@@ -389,7 +409,15 @@ class ScriptedPRNG {
   random(from, to) { return this.draw('random', [from, to].filter(a => a !== undefined), () => this.base.random(from, to)); }
   randomChance(n, d) { return this.draw('randomChance', [n, d], () => this.base.randomChance(n, d)); }
   sample(items) { return this.draw('sample', [items.length], () => this.base.sample(items)); }
-  shuffle(items, start, end) { return this.draw('shuffle', [], () => this.base.shuffle(items, start, end)); }
+  // PRNG.shuffle, one labelled draw per step so each can be scripted.
+  shuffle(items, start = 0, end = items.length) {
+    while (start < end - 1) {
+      const from = start, to = end;
+      const next = this.draw('shuffle', [from, to], () => this.base.random(from, to));
+      if (next !== start) [items[start], items[next]] = [items[next], items[start]];
+      start++;
+    }
+  }
 }
 
 const rl = readline.createInterface({input: process.stdin, terminal: false});

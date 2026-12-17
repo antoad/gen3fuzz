@@ -74,3 +74,23 @@ def test_showdown_scripted_prng():
     assert draws[2]["result"] == 15
     assert draws[3]["result"] == 10  # Showdown fires on roll < 10: no burn
     assert draws[7]["result"] is False
+
+
+def test_speed_tie_is_labelled_by_the_order_it_decides():
+    from types import SimpleNamespace
+
+    from gen3fuzz.symbols import Symbol, Symbols
+
+    m = FakeMapper()
+    m.sym = Symbols([Symbol("SetActionsAndBattlersTurnOrder", 0x08010000, 0x100, False),
+                     Symbol("BattleTurnPassed", 0x08011000, 0x100, True),
+                     Symbol("TryDoEventsBeforeFirstTurn", 0x08012000, 0x100, False)])
+    site = SITES["GetWhoStrikesFirst"][0]
+    m.sites = {0x08020000: ("GetWhoStrikesFirst", site)}
+    calls = [SimpleNamespace(function="GetWhoStrikesFirst", caller="GetWhoStrikesFirst+0x1",
+                             lr=0x08020001, value=v) for v in (1, 2, 3)]
+    ctx = [{"attacker": 0, "target": 1, "active": 0, "effect": 0, "move": 33, "main": main}
+           for main in (0x08010001, 0x08011001, 0x08012001)]
+    events = m.to_events(calls, ctx).events
+    assert [(e.label, e.exact) for e in events] == [
+        ("turn_order", True), ("endturn_order", True), ("speed_tie", False)]
