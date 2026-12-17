@@ -82,4 +82,6 @@ This section is not a complete list of tasks, only including immediate tasks tha
   - End-of-turn effects run in this turn's action order (`DoBattlerEndTurnEffects` over `gBattlerByTurnOrder`, so a priority move changes it); Showdown sorts residuals by speed.
   - Dream Eater on an awake target: the game fails before the accuracy roll, Showdown rolls accuracy first (RNG only).
   - Paralysis and Macho Brace speed truncate in `GetWhoStrikesFirst`; Showdown's chained modifiers round (103 paralyzed: 25 vs 26).
+  - Type-boost items (Black Belt...) truncate `stat * 110 / 100`; Showdown's `chainModify(1.1)` rounds.
+  - A flinched Focus Punch uses no PP in the game; Showdown's focuspunch volatile blocks flinch, so it loses focus and spends PP.
   - On a speed tie, end-of-turn effects run per battler in the game but per effect in Showdown (all poison before any trapping damage).

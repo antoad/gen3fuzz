@@ -1,0 +1,153 @@
+{
+ "difference": "type_item_rounding",
+ "seed": 0,
+ "choices": [
+  "move 1",
+  "move 1"
+ ],
+ "state": {
+  "sides": [
+   {
+    "party": [
+     {
+      "species": "MACHOP",
+      "level": 100,
+      "moves": [
+       {
+        "move": "KARATE_CHOP",
+        "pp": 10,
+        "pp_ups": 0
+       }
+      ],
+      "hp": 200,
+      "max_hp": 200,
+      "stats": {
+       "atk": 106,
+       "def": 100,
+       "spa": 100,
+       "spd": 100,
+       "spe": 50
+      },
+      "ability": "GUTS",
+      "types": [
+       "FIGHTING",
+       "FIGHTING"
+      ],
+      "item": "BLACK_BELT",
+      "personality": 0,
+      "ot_id": 0,
+      "ivs": [
+       31,
+       31,
+       31,
+       31,
+       31,
+       31
+      ],
+      "evs": [
+       0,
+       0,
+       0,
+       0,
+       0,
+       0
+      ],
+      "ability_num": 0,
+      "friendship": 255,
+      "status": {
+       "kind": null,
+       "counter": 0
+      },
+      "stages": {
+       "atk": 0,
+       "def": 0,
+       "spe": 0,
+       "spa": 0,
+       "spd": 0,
+       "acc": 0,
+       "eva": 0
+      },
+      "status2": 0,
+      "status3": 0
+     }
+    ],
+    "active": [
+     0
+    ],
+    "side_status": 0
+   },
+   {
+    "party": [
+     {
+      "species": "SNORLAX",
+      "level": 50,
+      "moves": [
+       {
+        "move": "SPLASH",
+        "pp": 10,
+        "pp_ups": 0
+       }
+      ],
+      "hp": 400,
+      "max_hp": 400,
+      "stats": {
+       "atk": 100,
+       "def": 100,
+       "spa": 100,
+       "spd": 100,
+       "spe": 40
+      },
+      "ability": "THICK_FAT",
+      "types": [
+       "NORMAL",
+       "NORMAL"
+      ],
+      "item": "NONE",
+      "personality": 0,
+      "ot_id": 0,
+      "ivs": [
+       31,
+       31,
+       31,
+       31,
+       31,
+       31
+      ],
+      "evs": [
+       0,
+       0,
+       0,
+       0,
+       0,
+       0
+      ],
+      "ability_num": 0,
+      "friendship": 255,
+      "status": {
+       "kind": null,
+       "counter": 0
+      },
+      "stages": {
+       "atk": 0,
+       "def": 0,
+       "spe": 0,
+       "spa": 0,
+       "spd": 0,
+       "acc": 0,
+       "eva": 0
+      },
+      "status2": 0,
+      "status3": 0
+     }
+    ],
+    "active": [
+     0
+    ],
+    "side_status": 0
+   }
+  ],
+  "weather": 0,
+  "format": "singles"
+ },
+ "note": "Black Belt on Attack 106: 106 * 110 / 100 = 116 in the game (truncated), 117 in Showdown (chainModify(1.1) rounds), so Karate Chop can do 1 more damage in Showdown."
+}

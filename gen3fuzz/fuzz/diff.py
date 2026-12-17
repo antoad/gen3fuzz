@@ -231,13 +231,15 @@ class Runner:
         unlabelled = [lbl for lbl in unscripted if lbl.startswith("unknown:")]
         if unlabelled:
             return dataclasses.replace(r, outcome="skip", reason="showdown_unlabelled:" + unlabelled[0])
-        rounded = self.speed_rounding(state, seed, game, result.state)
+        rounded = (self.speed_rounding(state, seed, game, result.state)
+                   or (layer.startswith("end") and self.type_item_rounding(state, seed, game, result.state)))
         if rounded:
             return dataclasses.replace(r, outcome="known", reason=rounded)
         if not layer.startswith("end"):
             # Different draws, same end state: an RNG-consumption difference.
             return dataclasses.replace(r, outcome="draw_diff", reason=layer + ":" + self.draw_sig(game, res))
         known = (self.battle_end_residual(result, res)
+                 or self.focus_punch_flinch(state, game, result.state, res)
                  or self.known_cause(state, seed, game, layer, result.state, res))
         if known:
             return dataclasses.replace(r, outcome="known", reason=known)
@@ -369,33 +371,97 @@ class Runner:
         damage = self.damage_causes(state, game_end, res)
         return "+".join(sorted(set(fixes)) + damage) if damage else ""
 
+    def rerun_fixed(self, state, seed, game, game_end, fix, cause: str) -> str:
+        """Re-run Showdown on a copy of ``state`` changed by ``fix(copy)``.
+
+        ``fix`` returns False when it changes nothing (the cause does not
+        apply). The cause is named only if everything then matches.
+        """
+        fixed = copy.deepcopy(state)
+        if not fix(fixed):
+            return ""
+        res = self.showdown(fixed, seed, to_script(game))
+        layer, _ = self.compare(game, res, game_end)
+        return "" if layer else cause
+
+    @staticmethod
+    def _retarget(mon, stat: str, want: int, value) -> bool:
+        """Set ``mon.stats[stat]`` to the nearest value whose ``value(mon)`` is ``want``."""
+        base = mon.stats[stat]
+        for v in sorted(range(max(1, base - 16), base + 17), key=lambda v: abs(v - base)):
+            mon.stats[stat] = v
+            if value(mon) == want:
+                return True
+        mon.stats[stat] = base
+        return False
+
     def speed_rounding(self, state, seed, game, game_end) -> str:
         """Paralysis and Macho Brace speed: the game truncates, Showdown rounds.
 
         GetWhoStrikesFirst divides by 2 (Macho Brace) and 4 (paralysis) with
-        truncation; Showdown chains 0.5 and 0.25 modifiers and rounds. When
-        that changes either side's speed, Showdown is re-run with a speed stat
-        that gives the game's speed; the cause is named if everything matches.
+        truncation; Showdown chains 0.5 and 0.25 modifiers and rounds. Showdown
+        is re-run with a speed stat that gives the game's speed.
         """
-        fixed = copy.deepcopy(state)
-        changed = False
-        for mon in (side.party[0] for side in fixed.sides):
-            want = effective_speed(mon)
-            if showdown_speed(mon) == want:
-                continue
-            base = mon.stats["spe"]
-            for v in sorted(range(max(1, base - 16), base + 17), key=lambda v: abs(v - base)):
-                mon.stats["spe"] = v
+        def fix(fixed):
+            changed = False
+            for mon in (side.party[0] for side in fixed.sides):
+                want = effective_speed(mon)
                 if showdown_speed(mon) == want:
-                    changed = True
-                    break
-            else:
-                return ""
-        if not changed:
+                    continue
+                if not self._retarget(mon, "spe", want, showdown_speed):
+                    return False
+                changed = True
+            return changed
+        return self.rerun_fixed(state, seed, game, game_end, fix, "speed_rounding")
+
+    def type_item_rounding(self, state, seed, game, game_end) -> str:
+        """Type-boosting items (Black Belt, Charcoal...): truncated vs rounded.
+
+        CalculateBaseDamage (pokemon.c) raises Attack or Sp. Atk by
+        ``stat * (100 + param) / 100``, truncating; Showdown's gen 3 items
+        ``chainModify(1.1)`` (Sea Incense 1.05) the stat and round half down.
+        Showdown is re-run with a stat that gives the game's boosted value.
+        """
+        def fix(fixed):
+            changed = False
+            for mon in (side.party[0] for side in fixed.sides):
+                item = self.data.items.get(mon.item)
+                move = self.data.moves.get(mon.moves[0].move)
+                if not item or not move or not move.power or item.hold_effect != f"{move.type}_POWER":
+                    continue
+                stat = "atk" if move.type in PHYSICAL_TYPES else "spa"
+                mod = int((100 + item.param) / 100 * 4096)
+                want = mon.stats[stat] * (100 + item.param) // 100
+                if _modify(mon.stats[stat], mod) == want:
+                    continue
+                if not self._retarget(mon, stat, want, lambda m, k=stat: _modify(m.stats[k], mod)):
+                    return False
+                changed = True
+            return changed
+        return self.rerun_fixed(state, seed, game, game_end, fix, "type_item_rounding")
+
+    def focus_punch_flinch(self, state, game, game_end, res) -> str:
+        """Focus Punch user flinched: the game uses no PP, Showdown does.
+
+        The game's flinch check (AtkCanceller_UnableToUseMove) runs before
+        Focus Punch's ppreduce. Showdown's focuspunch volatile refuses flinch
+        (onTryAddVolatile), so the user loses focus after its PP is spent.
+        Attributed when the only difference is that one PP.
+        """
+        diff = end_diff(game_end, res.state)
+        if len(diff) != 1 or not diff[0][0].endswith(".pp"):
             return ""
-        res = self.showdown(fixed, seed, to_script(game))
-        layer, _ = self.compare(game, res, game_end)
-        return "" if layer else "speed_rounding"
+        side = "PO".index(diff[0][0][0])
+        if state.sides[side].party[0].moves[0].move != "FOCUS_PUNCH" or diff[0][1] != diff[0][2] + 1:
+            return ""
+        foe = state.sides[1 - side].party[0]
+        effect = getattr(self.data.moves.get(foe.moves[0].move), "effect", "")
+        flinches = "FLINCH" in effect or effect in {"TWISTER", "SNORE", "FAKE_OUT"}
+        kings_rock = any(e.label == "kings_rock" and e.battler == 1 - side for e in game)
+        if not (flinches or kings_rock):
+            return ""
+        lost = any(line.startswith("|cant|") and "Focus Punch" in line for line in res.log)
+        return "~focus_punch_flinch" if lost else ""
 
     def game_accuracy(self, state, e) -> int | None:
         """Cmd_accuracycheck's threshold when a stage is in play, else None."""

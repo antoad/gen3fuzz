@@ -51,6 +51,8 @@ Pass `--seed N` to try other seeds on the same state.
 | 10 | `dream_eater_accuracy` | Dream Eater on an awake target fails before the accuracy check. | Rolls accuracy (a 100/100 roll that always passes), then fails. | This changes only the random draws, never the end state: Showdown draws one extra value. The 1 HP gap in this case file is difference 2 (Sky Uppercut into Dark/Flying). |
 | 11 | `speed_rounding` | `GetWhoStrikesFirst` (`battle_main.c`) truncates: `speed /= 2` for Macho Brace, then `speed /= 4` for paralysis. | Paralysis is `chainModify(0.25)` (`mods/gen4/conditions.js`, inherited by gen3) and Macho Brace `chainModify(0.5)`; the chained modifier rounds half down, so a quarter of 103 is 26. | Paralyzed Snorlax with Speed 103 is 25 in the game and 26 in Showdown, so against Meowth (26) the game lets Meowth move first, while Showdown sees a tie (seed 1: Snorlax first). Paralysis plus Macho Brace at 101: 12 vs 13. When the speeds come out equal, the game draws a tie and Showdown does not. |
 | 12 | `residual_tie_order` | `DoBattlerEndTurnEffects` runs all of one battler's end-of-turn effects, then the other's, in the order `ENDTURN_ORDER` set (a speed tie draws `Random() & 1`). | Residuals run effect by effect: poison and partial trapping share order 10, then speed, then sub-order (poison 6, trapping 9), so on a tie every poison runs before any trapping damage. | Squirtle (122) vs badly poisoned Rattata (122, 1 HP) that used Whirlpool, end-of-turn draw "player first": the game hurts Squirtle with Whirlpool, then Rattata faints to Toxic. In Showdown Rattata faints first, the trap ends, and Squirtle takes nothing. |
+| 13 | `type_item_rounding` | `CalculateBaseDamage` (`pokemon.c`) raises Attack or Sp. Atk for a matching type-boost item (`sHoldEffectToType`: Black Belt, Charcoal...) as `stat * (100 + param) / 100`, truncating. | `mods/gen3/items.js`: `onModifyAtk` / `onModifySpA` with `chainModify(1.1)` (Sea Incense 1.05), which rounds half down. | Black Belt on Attack 106 to 109: 116 to 119 in the game, one more in Showdown. Seen on the ROM: Rattata's Rolling Kick with Black Belt, a crit into Squirtle, 2 HP more damage in Showdown. |
+| 14 | `focus_punch_flinch` | The flinch check in `AtkCanceller_UnableToUseMove` stops the move before Focus Punch's `ppreduce`, so a flinched Focus Punch uses no PP. | The `focuspunch` volatile refuses flinch (`onTryAddVolatile` in `moves.js`, no gen 3/4 override); the user then loses focus after its PP is spent. | Diglett's Focus Punch after Rattata's Astonish flinched it (roll 21 <= 30): 3 PP left in the game, 2 in Showdown. |
 
 ## How the fuzzer handles these
 
@@ -62,6 +64,7 @@ Pass `--seed N` to try other seeds on the same state.
 - **#5 accuracy stages:** the game's threshold is computed (including Compound Eyes, Hustle and BrightPowder), and Showdown's accuracy roll is forced to the game's hit or miss.
 - **#3 Twineedle:** Showdown's extra per-hit poison rolls are answered "does not fire".
 - **#11 speed rounding:** Showdown is re-run with a Speed stat that gives the game's truncated speed.
+- **#13 type-boost items:** Showdown is re-run with an Attack or Sp. Atk stat that gives the game's truncated boosted value.
 
 **Handled in the adapter or log.**
 
@@ -69,7 +72,7 @@ Pass `--seed N` to try other seeds on the same state.
 - **#4 Shed Skin:** the adapter (`adapters/showdown/engine.mjs`) answers Showdown's roll with the game's rule.
 - **#9 battle-end residual:** recognised from the Showdown log, by residual damage after the battle was decided.
 
-**Attributed, reported with a `~` prefix.** These come from Showdown's damage formula, so the runner can't re-run them. It names #6, #7 and #2 only when nothing but HP differs, by at most `HP_SLACK` (4), on the side hit by a move the cause applies to. It names #8 and #12 when there is residual damage and either priority let the slower Pokémon act first or the speeds tie.
+**Attributed, reported with a `~` prefix.** These come from Showdown's damage formula, so the runner can't re-run them. It names #6, #7 and #2 only when nothing but HP differs, by at most `HP_SLACK` (4), on the side hit by a move the cause applies to. It names #14 when the only difference is one PP on a Focus Punch user that a flinching move or King's Rock hit, and Showdown logs it losing focus. It names #8 and #12 when there is residual damage and either priority let the slower Pokémon act first or the speeds tie.
 
 #10 is not attributed. It only changes the draws, so these turns count as `draw_diff`.
 
