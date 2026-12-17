@@ -91,4 +91,5 @@ This section is not a complete list of tasks, only including immediate tasks tha
   - Focus Band, once activated, holds for every later hit of a multi-hit move (focusBanded lasts the action); Showdown re-rolls per hit.
   - King's Rock rolls once more after a multi-hit move (BattleScript_MultiHitEnd's moveendfrom).
   - King's Rock's threshold is battler 0's item param (ItemBattleEffects called with battler 0): the opponent's King's Rock never flinches unless the player holds an item with a param.
+  - A move bounced by Magic Coat rolls accuracy once in the game (reflected before accuracycheck); Showdown rolls the user's accuracy, then the bounced move's again.
   - On a speed tie, end-of-turn effects run per battler in the game but per effect in Showdown (all poison before any trapping damage).

@@ -1,0 +1,153 @@
+{
+ "difference": "kings_rock_param",
+ "seed": 1572522313,
+ "choices": [
+  "move 1",
+  "move 1"
+ ],
+ "state": {
+  "sides": [
+   {
+    "party": [
+     {
+      "species": "PIDGEY",
+      "level": 100,
+      "moves": [
+       {
+        "move": "RAIN_DANCE",
+        "pp": 10,
+        "pp_ups": 0
+       }
+      ],
+      "hp": 200,
+      "max_hp": 200,
+      "stats": {
+       "atk": 106,
+       "def": 105,
+       "spe": 119,
+       "spa": 155,
+       "spd": 149
+      },
+      "ability": "KEEN_EYE",
+      "types": [
+       "NORMAL",
+       "FLYING"
+      ],
+      "item": "NONE",
+      "personality": 0,
+      "ot_id": 0,
+      "ivs": [
+       10,
+       11,
+       20,
+       2,
+       17,
+       11
+      ],
+      "evs": [
+       0,
+       0,
+       0,
+       0,
+       252,
+       252
+      ],
+      "ability_num": 0,
+      "friendship": 255,
+      "status": {
+       "kind": null,
+       "counter": 0
+      },
+      "stages": {
+       "atk": 0,
+       "def": 0,
+       "spe": 0,
+       "spa": 0,
+       "spd": 0,
+       "acc": 0,
+       "eva": 0
+      },
+      "status2": 0,
+      "status3": 0
+     }
+    ],
+    "active": [
+     0
+    ],
+    "side_status": 0
+   },
+   {
+    "party": [
+     {
+      "species": "SQUIRTLE",
+      "level": 50,
+      "moves": [
+       {
+        "move": "SURF",
+        "pp": 2,
+        "pp_ups": 0
+       }
+      ],
+      "hp": 119,
+      "max_hp": 119,
+      "stats": {
+       "atk": 74,
+       "def": 85,
+       "spe": 148,
+       "spa": 70,
+       "spd": 84
+      },
+      "ability": "TORRENT",
+      "types": [
+       "WATER",
+       "WATER"
+      ],
+      "item": "KINGS_ROCK",
+      "personality": 2828852902,
+      "ot_id": 0,
+      "ivs": [
+       31,
+       31,
+       31,
+       31,
+       31,
+       31
+      ],
+      "evs": [
+       0,
+       0,
+       0,
+       0,
+       0,
+       0
+      ],
+      "ability_num": 0,
+      "friendship": 255,
+      "status": {
+       "kind": null,
+       "counter": 0
+      },
+      "stages": {
+       "atk": 0,
+       "def": 0,
+       "spe": 0,
+       "spa": 0,
+       "spd": 0,
+       "acc": 0,
+       "eva": 0
+      },
+      "status2": 0,
+      "status3": 0
+     }
+    ],
+    "active": [
+     0
+    ],
+    "side_status": 0
+   }
+  ],
+  "weather": 0,
+  "format": "singles"
+ },
+ "note": "The opponent's Squirtle holds King's Rock and hits Pidgey (no item) with Surf, King's Rock roll 6. The game compares the roll with battler 0's item param (ItemBattleEffects is called with battler 0): Pidgey holds nothing, so no flinch and Pidgey uses Rain Dance. Showdown flinches Pidgey (10%)."
+}

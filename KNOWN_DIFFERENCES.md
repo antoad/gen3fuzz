@@ -59,6 +59,7 @@ Pass `--seed N` to try other seeds on the same state.
 | 18 | `focus_band_persists` | `Cmd_adjustnormaldamage` sets `gSpecialStatuses[target].focusBanded` when Focus Band activates; it is cleared only by `SpecialStatusesClear` before the next action, so the holder survives every later hit of a multi-hit move. | `focusband.onDamage` rolls again on each hit. | Groudon's Fury Attack (4 hits) into Mawile with Focus Band: the band activates on hit 1 and Mawile ends at 1 HP in the game; in Showdown it fails on hit 2 and Mawile faints. |
 | 19 | `kings_rock_multihit_extra` | After a multi-hit move, `BattleScript_MultiHitEnd`'s `moveendfrom MOVEEND_IMMUNITY_ABILITIES` runs the King's Rock check once more (each hit already ran it through `moveendto MOVEEND_NEXT_TARGET`), with `gBattleMoveDamage` still set. | One King's Rock roll per hit. | Jumpluff with King's Rock, Comet Punch (5 hits) into Smeargle: a 6th roll of 7 flinches Smeargle in the game; in Showdown Smeargle moves. |
 | 20 | `kings_rock_param` | `ItemBattleEffects(ITEMEFFECT_KINGSROCK_SHELLBELL, 0, ...)` compares the roll with `battlerHoldEffectParam`, which is read from battler 0 (the player), not the attacker. The opponent's King's Rock flinches on `roll < param of the player's item`: never if the player holds nothing. | 10% for whoever holds it. | The opponent's Squirtle with King's Rock hits the player's itemless Pidgey with Surf, King's Rock roll 6: no flinch in the game (6 < 0 is false), so Pidgey uses Rain Dance; Showdown flinches Pidgey. |
+| 21 | `magic_coat_accuracy` | Magic Coat reflects in `attackcanceler`, before `accuracycheck` (`BattleScript_EffectPoison` etc.), so a bounced move rolls accuracy once, for the reflector. | The user's accuracy is rolled first (`hitStepAccuracy`), then `magiccoat.onTryHit` bounces the move and the bounced move rolls accuracy again: a 75% move lands 56% of the time. | Persian's Magic Coat against Pidgey's Poison Powder: the game rolls 58 (hit) and poisons Pidgey; Showdown's first roll misses and Pidgey stays healthy. |
 
 ## How the fuzzer handles these
 
@@ -74,6 +75,7 @@ Pass `--seed N` to try other seeds on the same state.
 - **#18 Focus Band:** once Showdown's band has activated on a target, its later rolls that turn are answered "activates".
 - **#19 King's Rock after a multi-hit move:** re-run without the game's extra roll; if that roll flinched, the end difference is attributed (`~`).
 - **#20 King's Rock threshold:** Showdown's roll is answered with the game's decision (battler 0's item param).
+- **#21 Magic Coat accuracy:** when Showdown's log shows Magic Coat and it made an accuracy roll the game has no counterpart for, that roll (the user's, before the bounce) is forced to hit.
 - **#16 crash damage crit:** Showdown's crash-damage crit roll is answered "no crit".
 
 **Handled in the adapter or log.**

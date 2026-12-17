@@ -316,6 +316,17 @@ class Runner:
         return "battle_end_residual" if sides <= hit else ""
 
     def known_cause(self, state, seed, game, layer, game_end, res) -> str:
+        cause = self._known_cause(state, seed, game, layer, game_end, res, state)
+        # Accuracy and evasion stages are read at the draw; a stage the first
+        # mover changed this turn (Minimize, Double Team) shows in the end state.
+        if not cause and any(e.label == "accuracy" for e in game) and any(
+                (s.party[0].stages.get(k, 0), e.party[0].stages.get(k, 0)) != (0, 0)
+                and s.party[0].stages.get(k, 0) != e.party[0].stages.get(k, 0)
+                for s, e in zip(state.sides, game_end.sides) for k in ("acc", "eva")):
+            cause = self._known_cause(state, seed, game, layer, game_end, res, game_end)
+        return cause
+
+    def _known_cause(self, state, seed, game, layer, game_end, res, stages) -> str:
         """Explain an end-state difference by KNOWN game/Showdown differences.
 
         Draw-level causes are proven: Showdown is re-run with the game's rule
@@ -353,7 +364,7 @@ class Runner:
                     raw -= 1
                     fixes.append("effect_chance_le")
             elif e.label == "accuracy":
-                threshold = self.game_accuracy(state, e)
+                threshold = self.game_accuracy(state, e, stages)
                 if threshold is not None:
                     force = raw % 100 + 1 <= threshold
                     fixes.append("accuracy_stages")
@@ -374,6 +385,18 @@ class Runner:
                    and d.get("move") == sd_move for d in res.raw["draws"]):
                 script.append({"label": "crit", "raw": 1, "battler": side, "move": sd_move, "force": False})
                 fixes.append("crash_no_crit")
+        # Magic Coat: the game reflects in attackcanceler, before accuracycheck,
+        # so a bounced move rolls accuracy once (for the reflector). Showdown
+        # rolls the user's accuracy first and then the bounced move's again
+        # (magiccoat.onTryHit runs after hitStepAccuracy). Force the user's
+        # roll, which the game never makes, to hit.
+        if any(line.startswith("|-singleturn|") and line.endswith("|move: Magic Coat") for line in res.log):
+            for d in res.raw["draws"]:
+                if d["label"] == "accuracy" and not d["scripted"]:
+                    script.insert(0, {"label": "accuracy", "raw": 0, "battler": d.get("battler"),
+                                      "move": d.get("move"), "force": True})
+                    fixes.append("magic_coat_accuracy")
+                    break
         # Twineedle: the game rolls poison once, after both hits
         # (BattleScript_MultiHitLoop, then seteffectwithchance); Showdown on
         # each hit. Answer Showdown's extra per-hit rolls with "does not fire".
@@ -587,16 +610,22 @@ class Runner:
         lost = any(line.startswith("|cant|") and "Focus Punch" in line for line in res.log)
         return "~focus_punch_flinch" if lost else ""
 
-    def game_accuracy(self, state, e) -> int | None:
-        """Cmd_accuracycheck's threshold when a stage is in play, else None."""
+    def game_accuracy(self, state, e, stages=None) -> int | None:
+        """Cmd_accuracycheck's threshold when a stage is in play, else None.
+
+        ``stages``: the state whose accuracy/evasion stages apply (default ``state``).
+        """
         attacker = state.sides[e.battler].party[0]
         target = state.sides[1 - e.battler].party[0]
-        if not (attacker.stages.get("acc") or target.stages.get("eva")):
+        src = stages or state
+        acc = src.sides[e.battler].party[0].stages.get("acc", 0)
+        eva = src.sides[1 - e.battler].party[0].stages.get("eva", 0)
+        if not (acc or eva):
             return None
         move = self.data.moves.get(ids.moves().name(e.move))
         if move is None or move.accuracy == 0:
             return None
-        buff = max(0, min(12, attacker.stages.get("acc", 0) + 6 - target.stages.get("eva", 0)))
+        buff = max(0, min(12, acc + 6 - eva))
         num, den = ACC_STAGE_RATIOS[buff]
         calc = num * move.accuracy // den
         if attacker.ability == "COMPOUND_EYES":
