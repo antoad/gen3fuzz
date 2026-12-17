@@ -54,6 +54,7 @@ Showdown on ``roll < chance``) the end states differ, which is the point.
 
 from __future__ import annotations
 
+import dataclasses
 from dataclasses import dataclass, field
 from typing import Callable
 
@@ -147,9 +148,10 @@ SITES: dict[str, list[Site]] = {
     "Cmd_adjustsetdamage": [Site("focus_band", "target", _pct)],
     "Cmd_setprotectlike": [Site("protect", "attacker", lambda r: f"{r}", exact=False)],
     "Cmd_trymirrormove": [Site("mirror_move_pick", "attacker", exact=False)],
+    # Merged into one "multihit" event by to_events (see merge_multihit).
     "Cmd_setmultihitcounter": [
-        Site("multihit", "attacker", lambda r: f"low={r & 3}", exact=False),
-        Site("multihit", "attacker", lambda r: f"hits={(r & 3) + 2}", exact=False),
+        Site("multihit", "attacker", lambda r: f"low={r & 3}"),
+        Site("multihit_high", "attacker", lambda r: f"hits={(r & 3) + 2}"),
     ],
     "TryDoForceSwitchOut": [Site("roar_level_check", "attacker", exact=False)],
     "Cmd_forcerandomswitch": [Site("roar_pick", "target", exact=False)] * 3,
@@ -284,6 +286,29 @@ class EventMapper:
         ctx["main"] = read16(main) | read16(main + 2) << 16
         return ctx
 
+    @staticmethod
+    def merge_multihit(events: list[RngEvent]) -> list[RngEvent]:
+        """Cmd_setmultihitcounter: one event whose raw is the hit count.
+
+        ``n = Random() & 3``; 0 or 1 give 2 or 3 hits, otherwise a second
+        draw gives ``(Random() & 3) + 2``: 2, 3, 4, 5 hits with chances
+        3/8, 3/8, 1/8, 1/8. Showdown's gen 3 draws once,
+        ``sample([2, 2, 2, 3, 3, 3, 4, 5])`` (same distribution), and is
+        answered with the count itself.
+        """
+        out: list[RngEvent] = []
+        for e in events:
+            if e.label == "multihit_high" and out and out[-1].label == "multihit":
+                hits = (e.raw & 3) + 2
+                out[-1] = dataclasses.replace(out[-1], decision=f"hits={hits}", raw=hits)
+                continue
+            if e.label == "multihit":
+                low = e.raw & 3
+                hits = low + 2 if low <= 1 else 0  # 0: waits for multihit_high
+                e = dataclasses.replace(e, decision=f"hits={hits}" if hits else "high", raw=hits)
+            out.append(e)
+        return out
+
     def speed_tie_label(self, main: int) -> str:
         hit = self.sym.lookup(main)
         return SPEED_TIE_ORDERS.get(hit[0].name, "") if hit else ""
@@ -308,6 +333,7 @@ class EventMapper:
                 label, ctx[site.battler], site.decide(call.value), call.value,
                 call.caller, ctx["move"], exact,
             ))
+        out.events = self.merge_multihit(out.events)
         return out
 
     def normalize(self, events: list[RngEvent], has_secondary=None) -> list[RngEvent]:

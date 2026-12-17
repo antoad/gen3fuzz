@@ -311,6 +311,7 @@ function classify(battle, call) {
   }
   if (has('endTurn') && call === 'randomChance') return 'turn_number'; // gen 3 quickClawRoll
   if (has('randomizer')) return 'damage_roll';
+  if (call === 'sample' && has('tryMoveHit')) return 'multihit'; // mods/gen3/scripts.js
   const key = `${battle.effect?.id}/${battle.event?.id}`;
   if (EFFECT_LABELS[key]) return EFFECT_LABELS[key];
   if (durationOf && has('durationCallback')) return DURATION_LABELS[durationOf] ?? `duration:${durationOf}`;
@@ -352,6 +353,9 @@ const ANSWER_OVERRIDES = {
   // GetWhoStrikesFirst: gRandomTurnNumber < 0xFFFF * 20 / 100 (Quick Claw's param).
   turn_number: (raw, call, args) => call === 'randomChance'
     ? raw < Math.floor(0xFFFF * Math.round(100 * args[0] / args[1]) / 100) : null,
+  // Cmd_setmultihitcounter: the game's two draws are merged into the hit
+  // count (rngevents.merge_multihit); Showdown samples [2,2,2,3,3,3,4,5].
+  multihit: (raw, call) => call === 'sample' ? raw : null,
   // Focus Band: Random() % 100 < 10; Showdown asks randomChance(1, 10).
   focus_band: (raw, call, args) => call === 'randomChance' ? raw % 100 < 100 * args[0] / args[1] : null,
 };

@@ -141,7 +141,7 @@ PHYSICAL_TYPES = {"NORMAL", "FIGHTING", "FLYING", "POISON", "GROUND", "ROCK", "B
 DMG_MULTIPLIER_EFFECTS = {"REVENGE", "FACADE", "SMELLINGSALT"}
 HP_SLACK = 4
 
-MOVE_LABELS = {"accuracy", "crit", "damage_roll", "effect_chance"}
+MOVE_LABELS = {"accuracy", "crit", "damage_roll", "effect_chance", "multihit"}
 
 
 def to_script(game, raws=None) -> list[dict]:
