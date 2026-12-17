@@ -1,0 +1,153 @@
+{
+ "difference": "kings_rock_multihit_extra",
+ "seed": 1047307,
+ "choices": [
+  "move 1",
+  "move 1"
+ ],
+ "state": {
+  "sides": [
+   {
+    "party": [
+     {
+      "species": "JUMPLUFF",
+      "level": 100,
+      "moves": [
+       {
+        "move": "COMET_PUNCH",
+        "pp": 15,
+        "pp_ups": 0
+       }
+      ],
+      "hp": 267,
+      "max_hp": 267,
+      "stats": {
+       "atk": 140,
+       "def": 168,
+       "spe": 225,
+       "spa": 142,
+       "spd": 162
+      },
+      "ability": "CHLOROPHYLL",
+      "types": [
+       "GRASS",
+       "FLYING"
+      ],
+      "item": "KINGS_ROCK",
+      "personality": 2452870134,
+      "ot_id": 0,
+      "ivs": [
+       7,
+       25,
+       8,
+       0,
+       27,
+       5
+      ],
+      "evs": [
+       0,
+       0,
+       0,
+       0,
+       0,
+       0
+      ],
+      "ability_num": 0,
+      "friendship": 255,
+      "status": {
+       "kind": null,
+       "counter": 0
+      },
+      "stages": {
+       "atk": 0,
+       "def": 0,
+       "spe": 0,
+       "spa": 0,
+       "spd": 0,
+       "acc": 0,
+       "eva": 0
+      },
+      "status2": 0,
+      "status3": 0
+     }
+    ],
+    "active": [
+     0
+    ],
+    "side_status": 0
+   },
+   {
+    "party": [
+     {
+      "species": "SMEARGLE",
+      "level": 92,
+      "moves": [
+       {
+        "move": "SONIC_BOOM",
+        "pp": 20,
+        "pp_ups": 0
+       }
+      ],
+      "hp": 223,
+      "max_hp": 223,
+      "stats": {
+       "atk": 55,
+       "def": 72,
+       "spe": 165,
+       "spa": 58,
+       "spd": 96
+      },
+      "ability": "OWN_TEMPO",
+      "types": [
+       "NORMAL",
+       "NORMAL"
+      ],
+      "item": "NONE",
+      "personality": 2102729085,
+      "ot_id": 0,
+      "ivs": [
+       22,
+       23,
+       3,
+       8,
+       18,
+       9
+      ],
+      "evs": [
+       0,
+       0,
+       0,
+       0,
+       0,
+       0
+      ],
+      "ability_num": 0,
+      "friendship": 255,
+      "status": {
+       "kind": null,
+       "counter": 0
+      },
+      "stages": {
+       "atk": 0,
+       "def": 0,
+       "spe": 0,
+       "spa": 0,
+       "spd": 0,
+       "acc": 0,
+       "eva": 0
+      },
+      "status2": 0,
+      "status3": 0
+     }
+    ],
+    "active": [
+     0
+    ],
+    "side_status": 0
+   }
+  ],
+  "weather": 0,
+  "format": "singles"
+ },
+ "note": "Jumpluff (King's Rock) hits Smeargle 5 times with Comet Punch. The game rolls King's Rock after each hit and once more in BattleScript_MultiHitEnd's moveend; that 6th roll (7) flinches Smeargle. Showdown rolls only per hit, so Smeargle moves."
+}

@@ -28,7 +28,7 @@ PLAYER_LEVEL = 100
 
 EXCLUDED_EFFECTS = {
     # rngevents sites with exact=False
-    "MULTI_HIT", "PROTECT", "ENDURE", "OHKO", "METRONOME", "MIRROR_MOVE", "SLEEP_TALK", "ASSIST",
+    "PROTECT", "ENDURE", "OHKO", "METRONOME", "MIRROR_MOVE", "SLEEP_TALK", "ASSIST",
     "PSYWAVE", "PRESENT", "MAGNITUDE", "CONVERSION", "CONVERSION_2", "RAMPAGE", "UPROAR",
     "TRI_ATTACK", "ROAR",
     # calls another move chosen from the battle terrain

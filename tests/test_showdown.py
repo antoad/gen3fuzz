@@ -94,3 +94,15 @@ def test_speed_tie_follows_the_game_bit(sd, bit):
     healed = [line.split("|")[2][:3] for line in res.log if line.startswith("|-heal|")]
     first = ["p1a", "p2a"][bit]
     assert movers[0] == first and healed[0] == first
+
+
+@pytest.mark.parametrize("hits", [2, 3, 4, 5])
+def test_multihit_takes_the_game_hit_count(sd, hits):
+    from gen3fuzz.cases.m1 import battle
+    from gen3fuzz.cases.m1 import mon as case_mon
+
+    state = battle(case_mon("RATTATA", "FURY_ATTACK", spe=150, stats={"atk": 30}),
+                   case_mon("SNORLAX", "SPLASH", hp=400, max_hp=400))
+    res = sd.run_turn(state, 1, script=[{"label": "accuracy", "raw": 0}, {"label": "multihit", "raw": hits}])
+    assert any(d["label"] == "multihit" and d["scripted"] for d in res.raw["draws"])
+    assert f"|-hitcount|p2a: Snorlax|{hits}" in res.log

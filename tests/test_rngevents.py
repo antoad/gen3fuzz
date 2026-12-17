@@ -95,3 +95,13 @@ def test_speed_tie_is_labelled_by_the_order_it_decides():
     events = m.to_events(calls, ctx).events
     assert [(e.label, e.exact) for e in events] == [
         ("turn_order", True), ("endturn_order", True), ("speed_tie", False)]
+
+
+def test_multihit_draws_merge_into_the_hit_count():
+    def mh(label, raw):
+        return RngEvent(label, 0, "", raw, "", 31)
+    seq = [mh("multihit", 0x1231), ev("crit"), mh("multihit", 0x0002), mh("multihit_high", 0x0003), ev("crit")]
+    merged = EventMapper.merge_multihit(seq)
+    assert [(e.label, e.raw, e.decision) for e in merged if e.label == "multihit"] == [
+        ("multihit", 3, "hits=3"), ("multihit", 5, "hits=5")]
+    assert [e.label for e in merged] == ["multihit", "crit", "multihit", "crit"]

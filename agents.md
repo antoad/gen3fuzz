@@ -62,13 +62,14 @@ As you the agent complete tasks in the _planned_ section, you can write details 
 This section is not a complete list of tasks, only including immediate tasks that are of the higher relative priority.
 
 * M1: decode `status2`/`status3` into named volatiles in `gen3fuzz/state.py`.
-* M2: label multi-hit, disobedience and the other `exact=False` sites so the fuzzer can include those moves.
+* M2: label disobedience and the other `exact=False` sites so the fuzzer can include those moves.
 * M3: teach `diff.Runner` the confirmed differences below as known causes (re-run Showdown with the game's rule) so fuzzing surfaces only new ones; widen the mutator to multi-move sets and switching.
 
 ## Completed
 
 * M0: repo skeleton. Python package, `.gitignore` for game files, pinned decomp fetch, symbol loader, generated game and Showdown id tables, `BattlePokemon` and party `Pokemon` codecs verified against the decomp's struct layout, `BattleState` model with JSON round trip, CI running the ROM-free tests and checking the generated Showdown table is current.
 * M1: one-turn round trip. Static libmgba with a cffi shim (no mGBA fork yet); `GameTurn` injects a `BattleState` into the golden FireRed 1.0 savestate, seeds `gRngValue` and runs one turn with fixed input; same seed replays byte-identically. `ShowdownEngine` runs the same turn in `gen3customgame`. 21 cases in `gen3fuzz/cases/m1.py` agree in distribution with Showdown (200 game / 2000 Showdown seeds each, no p < 0.001); per-seed agreement needs the forced RNG of M2.
+* M2: multi-hit moves. `Cmd_setmultihitcounter`'s one or two draws are merged into a `multihit` event carrying the hit count; Showdown's gen 3 `sample([2,2,2,3,3,3,4,5])` is answered with it (same distribution).
 * M2: speed ties. `GetWhoStrikesFirst`'s two draws are labelled `turn_order` and `endturn_order` by `gBattleMainFunc`; Showdown's queue-sort and Residual shuffles are answered with them (`engine.mjs`), its other speedSort ties are `tie_other` noops.
 * M3: coverage-guided fuzzer (`gen3fuzz/fuzz/`, `tools/fuzz.py`). About 15 turns/s on 14 workers with the RNG tracer and script coverage on. `gRandomTurnNumber` is set from the seed in both engines. Allowlisted (known): the effect-chance `<=` and the game stopping residuals once the battle is decided. Fuzz output goes outside the repo (`--out`): thousands of files in the tree keep git busy.
 * Confirmed game/Showdown differences (decomp vs `pokemon-showdown` gen3 mod), found by M2/M3:
@@ -87,4 +88,8 @@ This section is not a complete list of tasks, only including immediate tasks tha
   - Shell Bell heals from damage dealt to a Substitute in the game, not in Showdown.
   - Jump Kick / High Jump Kick crash damage never crits in the game; Showdown's onMoveFail getDamage can crit.
   - A pinch stat berry (Liechi, Ganlon, Salac, Petaya, Apicot) is not eaten while its stat is at +6 in the game (`TRY_EAT_STAT_UP_BERRY`); Showdown eats it anyway.
+  - Focus Band, once activated, holds for every later hit of a multi-hit move (focusBanded lasts the action); Showdown re-rolls per hit.
+  - King's Rock rolls once more after a multi-hit move (BattleScript_MultiHitEnd's moveendfrom).
+  - King's Rock's threshold is battler 0's item param (ItemBattleEffects called with battler 0): the opponent's King's Rock never flinches unless the player holds an item with a param.
+  - A move bounced by Magic Coat rolls accuracy once in the game (reflected before accuracycheck); Showdown rolls the user's accuracy, then the bounced move's again.
   - On a speed tie, end-of-turn effects run per battler in the game but per effect in Showdown (all poison before any trapping damage).

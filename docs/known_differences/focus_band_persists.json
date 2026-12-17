@@ -1,0 +1,153 @@
+{
+ "difference": "focus_band_persists",
+ "seed": 2854267140,
+ "choices": [
+  "move 1",
+  "move 1"
+ ],
+ "state": {
+  "sides": [
+   {
+    "party": [
+     {
+      "species": "GROUDON",
+      "level": 100,
+      "moves": [
+       {
+        "move": "FURY_ATTACK",
+        "pp": 20,
+        "pp_ups": 0
+       }
+      ],
+      "hp": 388,
+      "max_hp": 388,
+      "stats": {
+       "atk": 352,
+       "def": 289,
+       "spe": 239,
+       "spa": 232,
+       "spd": 211
+      },
+      "ability": "DROUGHT",
+      "types": [
+       "GROUND",
+       "GROUND"
+      ],
+      "item": "NONE",
+      "personality": 3457730252,
+      "ot_id": 0,
+      "ivs": [
+       15,
+       15,
+       4,
+       18,
+       27,
+       26
+      ],
+      "evs": [
+       252,
+       0,
+       0,
+       252,
+       0,
+       0
+      ],
+      "ability_num": 0,
+      "friendship": 255,
+      "status": {
+       "kind": null,
+       "counter": 0
+      },
+      "stages": {
+       "atk": 0,
+       "def": 0,
+       "spe": 0,
+       "spa": 0,
+       "spd": 0,
+       "acc": 0,
+       "eva": 0
+      },
+      "status2": 0,
+      "status3": 0
+     }
+    ],
+    "active": [
+     0
+    ],
+    "side_status": 0
+   },
+   {
+    "party": [
+     {
+      "species": "MAWILE",
+      "level": 36,
+      "moves": [
+       {
+        "move": "STOMP",
+        "pp": 17,
+        "pp_ups": 0
+       }
+      ],
+      "hp": 91,
+      "max_hp": 91,
+      "stats": {
+       "atk": 68,
+       "def": 76,
+       "spe": 52,
+       "spa": 44,
+       "spd": 47
+      },
+      "ability": "HYPER_CUTTER",
+      "types": [
+       "STEEL",
+       "STEEL"
+      ],
+      "item": "FOCUS_BAND",
+      "personality": 759037200,
+      "ot_id": 0,
+      "ivs": [
+       27,
+       6,
+       29,
+       31,
+       1,
+       9
+      ],
+      "evs": [
+       0,
+       0,
+       0,
+       0,
+       0,
+       0
+      ],
+      "ability_num": 0,
+      "friendship": 255,
+      "status": {
+       "kind": null,
+       "counter": 0
+      },
+      "stages": {
+       "atk": 0,
+       "def": 0,
+       "spe": 0,
+       "spa": 0,
+       "spd": 0,
+       "acc": 0,
+       "eva": 0
+      },
+      "status2": 0,
+      "status3": 0
+     }
+    ],
+    "active": [
+     0
+    ],
+    "side_status": 0
+   }
+  ],
+  "weather": 0,
+  "format": "singles"
+ },
+ "note": "Groudon's Fury Attack hits Mawile (Focus Band) 4 times. Focus Band activates on the first hit (roll 0); in the game focusBanded lasts for the rest of the action, so Mawile survives every hit at 1 HP and uses Stomp. Showdown rolls Focus Band again on each hit, it fails on hit 2 and Mawile faints."
+}

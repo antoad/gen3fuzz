@@ -141,7 +141,7 @@ PHYSICAL_TYPES = {"NORMAL", "FIGHTING", "FLYING", "POISON", "GROUND", "ROCK", "B
 DMG_MULTIPLIER_EFFECTS = {"REVENGE", "FACADE", "SMELLINGSALT"}
 HP_SLACK = 4
 
-MOVE_LABELS = {"accuracy", "crit", "damage_roll", "effect_chance"}
+MOVE_LABELS = {"accuracy", "crit", "damage_roll", "effect_chance", "multihit"}
 
 
 def to_script(game, raws=None) -> list[dict]:
@@ -232,6 +232,7 @@ class Runner:
         if unlabelled:
             return dataclasses.replace(r, outcome="skip", reason="showdown_unlabelled:" + unlabelled[0])
         rounded = (self.speed_rounding(state, seed, game, result.state)
+                   or self.multihit_kings_rock(state, seed, game, result.state, res)
                    or (layer.startswith("end") and self.type_item_rounding(state, seed, game, result.state)))
         if rounded:
             return dataclasses.replace(r, outcome="known", reason=rounded)
@@ -315,6 +316,17 @@ class Runner:
         return "battle_end_residual" if sides <= hit else ""
 
     def known_cause(self, state, seed, game, layer, game_end, res) -> str:
+        cause = self._known_cause(state, seed, game, layer, game_end, res, state)
+        # Accuracy and evasion stages are read at the draw; a stage the first
+        # mover changed this turn (Minimize, Double Team) shows in the end state.
+        if not cause and any(e.label == "accuracy" for e in game) and any(
+                (s.party[0].stages.get(k, 0), e.party[0].stages.get(k, 0)) != (0, 0)
+                and s.party[0].stages.get(k, 0) != e.party[0].stages.get(k, 0)
+                for s, e in zip(state.sides, game_end.sides) for k in ("acc", "eva")):
+            cause = self._known_cause(state, seed, game, layer, game_end, res, game_end)
+        return cause
+
+    def _known_cause(self, state, seed, game, layer, game_end, res, stages) -> str:
         """Explain an end-state difference by KNOWN game/Showdown differences.
 
         Draw-level causes are proven: Showdown is re-run with the game's rule
@@ -326,9 +338,23 @@ class Runner:
         if not layer.startswith("end"):
             return ""
         raws, forces, fixes = [], [], []
+        banded: set[int] = set()
         for e in game:
             raw, force = e.raw, None
-            if e.label == "effect_chance":
+            if e.label == "focus_band":
+                # Cmd_adjustnormaldamage sets focusBanded, which lasts until
+                # SpecialStatusesClear (the next action): every later hit of a
+                # multi-hit move is survived too. Showdown re-rolls each hit.
+                if e.battler in banded and raw % 100 >= 10:
+                    raw = 0
+                    fixes.append("focus_band_persists")
+                if raw % 100 < self._param(state.sides[e.battler].party[0].item, 10):
+                    banded.add(e.battler)
+            elif e.label == "kings_rock":
+                raw = self._kings_rock_raw(state, e)
+                if raw != e.raw:
+                    fixes.append("kings_rock_param")
+            elif e.label == "effect_chance":
                 # The game fires on roll <= chance (Cmd_seteffectwithchance),
                 # Showdown on roll < chance: move a boundary roll one down.
                 chance = self.mapper.secondary_chance(e.move)
@@ -338,7 +364,7 @@ class Runner:
                     raw -= 1
                     fixes.append("effect_chance_le")
             elif e.label == "accuracy":
-                threshold = self.game_accuracy(state, e)
+                threshold = self.game_accuracy(state, e, stages)
                 if threshold is not None:
                     force = raw % 100 + 1 <= threshold
                     fixes.append("accuracy_stages")
@@ -359,6 +385,18 @@ class Runner:
                    and d.get("move") == sd_move for d in res.raw["draws"]):
                 script.append({"label": "crit", "raw": 1, "battler": side, "move": sd_move, "force": False})
                 fixes.append("crash_no_crit")
+        # Magic Coat: the game reflects in attackcanceler, before accuracycheck,
+        # so a bounced move rolls accuracy once (for the reflector). Showdown
+        # rolls the user's accuracy first and then the bounced move's again
+        # (magiccoat.onTryHit runs after hitStepAccuracy). Force the user's
+        # roll, which the game never makes, to hit.
+        if any(line.startswith("|-singleturn|") and line.endswith("|move: Magic Coat") for line in res.log):
+            for d in res.raw["draws"]:
+                if d["label"] == "accuracy" and not d["scripted"]:
+                    script.insert(0, {"label": "accuracy", "raw": 0, "battler": d.get("battler"),
+                                      "move": d.get("move"), "force": True})
+                    fixes.append("magic_coat_accuracy")
+                    break
         # Twineedle: the game rolls poison once, after both hits
         # (BattleScript_MultiHitLoop, then seteffectwithchance); Showdown on
         # each hit. Answer Showdown's extra per-hit rolls with "does not fire".
@@ -411,6 +449,53 @@ class Runner:
                 return True
         mon.stats[stat] = base
         return False
+
+    def _param(self, item_name: str, default: int = 0) -> int:
+        item = self.data.items.get(item_name)
+        return item.param if item else default
+
+    def _kings_rock_raw(self, state, e) -> int:
+        """King's Rock threshold: battler 0's item param, not the attacker's.
+
+        ItemBattleEffects(ITEMEFFECT_KINGSROCK_SHELLBELL, 0, ...) compares the
+        roll with battlerHoldEffectParam, read from battler 0 (the player).
+        The opponent's King's Rock flinches on ``roll < player's param``
+        (0 with no item); Showdown on ``roll < 10``. Returns a raw that makes
+        Showdown decide as the game did.
+        """
+        roll = e.raw % 100
+        game_fires = roll < self._param(state.sides[0].party[0].item)
+        if game_fires == (roll < 10):
+            return e.raw
+        return 0 if game_fires else 99
+
+    def multihit_kings_rock(self, state, seed, game, game_end, res) -> str:
+        """King's Rock rolls once more after a multi-hit move.
+
+        Each hit's ``moveendto MOVEEND_NEXT_TARGET`` runs the King's Rock
+        check; BattleScript_MultiHitEnd's ``moveendfrom
+        MOVEEND_IMMUNITY_ABILITIES`` runs it again with gBattleMoveDamage
+        still set. Showdown rolls once per hit. Re-run without the game's last
+        King's Rock draw: a match proves it; if that extra roll flinched the
+        target, the end difference is attributed.
+        """
+        for side in (0, 1):
+            g = [i for i, e in enumerate(game) if e.label == "kings_rock" and e.battler == side]
+            sd = [d for d in res.raw["draws"] if d["label"] == "kings_rock" and d.get("battler") == side]
+            if not g or len(g) != len(sd) + 1:
+                continue
+            extra = game[g[-1]]
+            trimmed = game[:g[-1]] + game[g[-1] + 1:]
+            script = to_script(trimmed, [self._kings_rock_raw(state, e) if e.label == "kings_rock" else e.raw
+                                         for e in trimmed])
+            rerun = self.showdown(state, seed, script)
+            layer, _ = self.compare(trimmed, rerun, game_end)
+            if not layer:
+                return "kings_rock_multihit_extra"
+            fired = extra.raw % 100 < self._param(state.sides[0].party[0].item)
+            if fired and layer.startswith("end"):
+                return "~kings_rock_multihit_extra"
+        return ""
 
     def speed_rounding(self, state, seed, game, game_end) -> str:
         """Paralysis and Macho Brace speed: the game truncates, Showdown rounds.
@@ -525,16 +610,22 @@ class Runner:
         lost = any(line.startswith("|cant|") and "Focus Punch" in line for line in res.log)
         return "~focus_punch_flinch" if lost else ""
 
-    def game_accuracy(self, state, e) -> int | None:
-        """Cmd_accuracycheck's threshold when a stage is in play, else None."""
+    def game_accuracy(self, state, e, stages=None) -> int | None:
+        """Cmd_accuracycheck's threshold when a stage is in play, else None.
+
+        ``stages``: the state whose accuracy/evasion stages apply (default ``state``).
+        """
         attacker = state.sides[e.battler].party[0]
         target = state.sides[1 - e.battler].party[0]
-        if not (attacker.stages.get("acc") or target.stages.get("eva")):
+        src = stages or state
+        acc = src.sides[e.battler].party[0].stages.get("acc", 0)
+        eva = src.sides[1 - e.battler].party[0].stages.get("eva", 0)
+        if not (acc or eva):
             return None
         move = self.data.moves.get(ids.moves().name(e.move))
         if move is None or move.accuracy == 0:
             return None
-        buff = max(0, min(12, attacker.stages.get("acc", 0) + 6 - target.stages.get("eva", 0)))
+        buff = max(0, min(12, acc + 6 - eva))
         num, den = ACC_STAGE_RATIOS[buff]
         calc = num * move.accuracy // den
         if attacker.ability == "COMPOUND_EYES":
