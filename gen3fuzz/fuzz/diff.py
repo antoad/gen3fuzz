@@ -232,6 +232,7 @@ class Runner:
         if unlabelled:
             return dataclasses.replace(r, outcome="skip", reason="showdown_unlabelled:" + unlabelled[0])
         rounded = (self.speed_rounding(state, seed, game, result.state)
+                   or self.multihit_kings_rock(state, seed, game, result.state, res)
                    or (layer.startswith("end") and self.type_item_rounding(state, seed, game, result.state)))
         if rounded:
             return dataclasses.replace(r, outcome="known", reason=rounded)
@@ -326,9 +327,23 @@ class Runner:
         if not layer.startswith("end"):
             return ""
         raws, forces, fixes = [], [], []
+        banded: set[int] = set()
         for e in game:
             raw, force = e.raw, None
-            if e.label == "effect_chance":
+            if e.label == "focus_band":
+                # Cmd_adjustnormaldamage sets focusBanded, which lasts until
+                # SpecialStatusesClear (the next action): every later hit of a
+                # multi-hit move is survived too. Showdown re-rolls each hit.
+                if e.battler in banded and raw % 100 >= 10:
+                    raw = 0
+                    fixes.append("focus_band_persists")
+                if raw % 100 < self._param(state.sides[e.battler].party[0].item, 10):
+                    banded.add(e.battler)
+            elif e.label == "kings_rock":
+                raw = self._kings_rock_raw(state, e)
+                if raw != e.raw:
+                    fixes.append("kings_rock_param")
+            elif e.label == "effect_chance":
                 # The game fires on roll <= chance (Cmd_seteffectwithchance),
                 # Showdown on roll < chance: move a boundary roll one down.
                 chance = self.mapper.secondary_chance(e.move)
@@ -411,6 +426,53 @@ class Runner:
                 return True
         mon.stats[stat] = base
         return False
+
+    def _param(self, item_name: str, default: int = 0) -> int:
+        item = self.data.items.get(item_name)
+        return item.param if item else default
+
+    def _kings_rock_raw(self, state, e) -> int:
+        """King's Rock threshold: battler 0's item param, not the attacker's.
+
+        ItemBattleEffects(ITEMEFFECT_KINGSROCK_SHELLBELL, 0, ...) compares the
+        roll with battlerHoldEffectParam, read from battler 0 (the player).
+        The opponent's King's Rock flinches on ``roll < player's param``
+        (0 with no item); Showdown on ``roll < 10``. Returns a raw that makes
+        Showdown decide as the game did.
+        """
+        roll = e.raw % 100
+        game_fires = roll < self._param(state.sides[0].party[0].item)
+        if game_fires == (roll < 10):
+            return e.raw
+        return 0 if game_fires else 99
+
+    def multihit_kings_rock(self, state, seed, game, game_end, res) -> str:
+        """King's Rock rolls once more after a multi-hit move.
+
+        Each hit's ``moveendto MOVEEND_NEXT_TARGET`` runs the King's Rock
+        check; BattleScript_MultiHitEnd's ``moveendfrom
+        MOVEEND_IMMUNITY_ABILITIES`` runs it again with gBattleMoveDamage
+        still set. Showdown rolls once per hit. Re-run without the game's last
+        King's Rock draw: a match proves it; if that extra roll flinched the
+        target, the end difference is attributed.
+        """
+        for side in (0, 1):
+            g = [i for i, e in enumerate(game) if e.label == "kings_rock" and e.battler == side]
+            sd = [d for d in res.raw["draws"] if d["label"] == "kings_rock" and d.get("battler") == side]
+            if not g or len(g) != len(sd) + 1:
+                continue
+            extra = game[g[-1]]
+            trimmed = game[:g[-1]] + game[g[-1] + 1:]
+            script = to_script(trimmed, [self._kings_rock_raw(state, e) if e.label == "kings_rock" else e.raw
+                                         for e in trimmed])
+            rerun = self.showdown(state, seed, script)
+            layer, _ = self.compare(trimmed, rerun, game_end)
+            if not layer:
+                return "kings_rock_multihit_extra"
+            fired = extra.raw % 100 < self._param(state.sides[0].party[0].item)
+            if fired and layer.startswith("end"):
+                return "~kings_rock_multihit_extra"
+        return ""
 
     def speed_rounding(self, state, seed, game, game_end) -> str:
         """Paralysis and Macho Brace speed: the game truncates, Showdown rounds.

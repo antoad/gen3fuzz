@@ -88,4 +88,7 @@ This section is not a complete list of tasks, only including immediate tasks tha
   - Shell Bell heals from damage dealt to a Substitute in the game, not in Showdown.
   - Jump Kick / High Jump Kick crash damage never crits in the game; Showdown's onMoveFail getDamage can crit.
   - A pinch stat berry (Liechi, Ganlon, Salac, Petaya, Apicot) is not eaten while its stat is at +6 in the game (`TRY_EAT_STAT_UP_BERRY`); Showdown eats it anyway.
+  - Focus Band, once activated, holds for every later hit of a multi-hit move (focusBanded lasts the action); Showdown re-rolls per hit.
+  - King's Rock rolls once more after a multi-hit move (BattleScript_MultiHitEnd's moveendfrom).
+  - King's Rock's threshold is battler 0's item param (ItemBattleEffects called with battler 0): the opponent's King's Rock never flinches unless the player holds an item with a param.
   - On a speed tie, end-of-turn effects run per battler in the game but per effect in Showdown (all poison before any trapping damage).

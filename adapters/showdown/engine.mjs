@@ -395,8 +395,11 @@ class ScriptedPRNG {
     // move's event.
     const battler = this.battle.activePokemon?.side?.n ?? null;
     const move = this.battle.activeMove?.id ?? null;
+    // A move bounced by Magic Coat is used by the other side in Showdown's
+    // bookkeeping but by the reflector in the game's: match it by move only.
+    const bounced = !!this.battle.activeMove?.hasBounced;
     const fits = e => (!e.used || REUSABLE_LABELS.has(e.label)) && e.label === label
-      && (e.battler == null || battler == null || e.battler === battler)
+      && (bounced || e.battler == null || battler == null || e.battler === battler)
       && (e.move == null || move == null || e.move === move);
     const index = NOOP_LABELS.has(label) ? -1 : this.script.findIndex(fits);
     let result = null;
