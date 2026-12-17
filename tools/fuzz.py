@@ -27,6 +27,7 @@ sys.path.insert(0, str(ROOT))
 
 
 def worker(index: int, args, inbox, outbox) -> None:
+    from gen3fuzz import decomp
     from gen3fuzz.cases.m1 import CASES
     from gen3fuzz.emu.battle import GameTurn
     from gen3fuzz.emu.coverage import ScriptCoverage

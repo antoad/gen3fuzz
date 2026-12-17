@@ -48,8 +48,9 @@ Showdown is answered with the game's raw value read the way the game's code
 reads it (``answer`` in adapters/showdown/engine.mjs), not with the game's
 decision: an accuracy roll of 96 makes Showdown's ``randomChance(acc, 100)``
 miss exactly when ``96 >= acc``. Where the two engines compare the same roll
-differently (the game fires a secondary effect on ``roll <= chance``,
-Showdown on ``roll < chance``) the end states differ, which is the point.
+differently (FireRed fires a secondary effect on ``roll <= chance``,
+Showdown on ``roll < chance``; Emerald agrees with Showdown) the end states
+differ, which is the point.
 """
 
 from __future__ import annotations
@@ -96,7 +97,9 @@ SITES: dict[str, list[Site]] = {
     "GetWhoStrikesFirst": [Site("speed_tie", "active", lambda r: f"swap={r & 1}")] * 2,
     "HandleAction_UseMove": [Site("random_target", "attacker", lambda r: f"{r & 1}", exact=False)] * 4,
     "BattleStartClearSetData": [Site("turn_number_init", "active", exact=False)],  # battle start only
-    "TryRunFromBattle": [Site("run_chance", "active", lambda r: f"{r & 0xFF}", exact=False)] * 3,
+    # Three "speedVar > (Random() & 0xFF)" in the source; the compiler shares the
+    # last two (the same expression in both arms of an if), so the ROM has two BLs.
+    "TryRunFromBattle": [Site("run_chance", "active", lambda r: f"{r & 0xFF}", exact=False)] * 2,
     # battle_util.c
     "DoBattlerEndTurnEffects": [Site("sleep_turns", "active", lambda r: f"turns={(r & 3) + 2}")],
     "AtkCanceler_UnableToUseMove": [
@@ -142,7 +145,7 @@ SITES: dict[str, list[Site]] = {
         Site("wrap_turns", "effect", lambda r: f"turns={(r & 3) + 3}"),
         Site("thrash_turns", "attacker", lambda r: f"turns={(r & 1) + 2}", exact=False),
     ],
-    "Cmd_seteffectwithchance": [Site("effect_chance", "attacker", lambda r: f"roll={r % 100} (fires if <= chance)")],
+    "Cmd_seteffectwithchance": [Site("effect_chance", "attacker", lambda r: f"roll={r % 100} (fires if < chance)")],
     "Cmd_adjustsetdamage": [Site("focus_band", "target", _pct)],
     "Cmd_setprotectlike": [Site("protect", "attacker", lambda r: f"{r}", exact=False)],
     "Cmd_trymirrormove": [Site("mirror_move_pick", "attacker", exact=False)],
@@ -159,7 +162,8 @@ SITES: dict[str, list[Site]] = {
         Site("ohko", "attacker", _pct, exact=False),
         Site("ohko", "attacker", _pct, exact=False),
     ],
-    "Cmd_metronome": [Site("metronome_pick", "attacker", exact=False)] * 2,
+    # One BL: the MOVES_COUNT >= 512 branch is #if'd out.
+    "Cmd_metronome": [Site("metronome_pick", "attacker", exact=False)],
     "Cmd_psywavedamageeffect": [Site("psywave", "attacker", exact=False)],
     "Cmd_disablelastusedattack": [Site("disable_turns", "target", lambda r: f"turns={(r & 3) + 2}")],
     "Cmd_trysetencore": [Site("encore_turns", "target", lambda r: f"turns={(r & 3) + 3}")],
@@ -181,6 +185,8 @@ IGNORED_FUNCTIONS = {
     # src/battle_ai_script_commands.c
     "Cmd_get_ability", "Cmd_if_random_less_than", "Cmd_if_random_greater_than",
     "Cmd_if_random_equal", "Cmd_if_random_not_equal", "Cmd_if_random_safari_flee",
+    # Emerald: the AI's pick among equally scored moves (FireRed draws it in BattleAI_*).
+    "ChooseMoveOrAction_Singles", "ChooseMoveOrAction_Doubles",
     # src/battle_ai_switch_items.c
     "ShouldSwitchIfNaturalCure", "ShouldSwitchIfWonderGuard", "FindMonThatAbsorbsOpponentsMove",
     "FindMonWithFlagsAndSuperEffective", "HasSuperEffectiveMoveAgainstOpponents",

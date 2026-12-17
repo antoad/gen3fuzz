@@ -1,6 +1,11 @@
 # Known differences: FireRed (USA 1.0) vs Pokémon Showdown `gen3`
 
-> **Emerald branch:** these were found and confirmed on FireRed (USA) 1.0, whose battle engine Emerald shares almost line for line. The pinned decomp references below are pokefirered's; each difference is being re-checked on Emerald.
+> **Emerald branch:** these were found and confirmed on FireRed (USA) 1.0; the decomp references below are pokefirered's. Replayed on Emerald (USA) with each case file's state and 40 seeds, 19 of the 21 still show up. Two do not, because Emerald's code differs:
+>
+> - #1 `effect_chance_le`: Emerald's `Cmd_seteffectwithchance` tests `Random() % 100 < percentChance`, as Showdown does (40/40 seeds agree).
+> - #20 `kings_rock_param`: Emerald's `ItemBattleEffects` compares the roll with the attacker's own King's Rock param (`atkHoldEffectParam`), as Showdown does (40/40 seeds agree).
+>
+> The runner on this branch no longer applies these two rules.
 
 These are differences the fuzzer found and that were then checked in both sources. The game side is the pret/pokefirered decompilation pinned in `gen3fuzz/decomp.py`. The Showdown side is the `pokemon-showdown` npm package pinned in `adapters/showdown`. Each difference has a one-turn case in `docs/known_differences/`.
 
