@@ -16,6 +16,7 @@ Outcomes:
 
 from __future__ import annotations
 
+import copy
 import dataclasses
 import hashlib
 from dataclasses import dataclass, field
@@ -23,7 +24,24 @@ from dataclasses import dataclass, field
 from .. import ids
 from ..rngevents import CRIT_FIRST_MOVES, QUICK_CLAW
 from ..state import BattleState
-from .mutate import effective_speed
+from .mutate import STAGE_RATIO, effective_speed
+
+def _modify(value: int, modifier: int) -> int:
+    """Showdown's Battle.modify with a 4096-based modifier (rounds half down)."""
+    return (value * modifier + 2047) // 4096
+
+
+def showdown_speed(mon) -> int:
+    """Showdown's gen 3 action speed: boosts, then Macho Brace and paralysis
+    chained as 4096-based modifiers (chainModify) and rounded once."""
+    num, den = STAGE_RATIO[mon.stages["spe"]]
+    s = mon.stats["spe"] * num // den
+    mod = 4096
+    for applies, factor in ((mon.item == "MACHO_BRACE", 2048), (mon.status.kind == "PAR", 1024)):
+        if applies:
+            mod = (mod * factor + 2048) >> 12
+    return _modify(s, mod) if mod != 4096 else s
+
 
 # Draws compared by their effect on the end state, not by position: the game
 # draws the end-of-turn speed tie once, Showdown once per tied Residual group
@@ -213,6 +231,9 @@ class Runner:
         unlabelled = [lbl for lbl in unscripted if lbl.startswith("unknown:")]
         if unlabelled:
             return dataclasses.replace(r, outcome="skip", reason="showdown_unlabelled:" + unlabelled[0])
+        rounded = self.speed_rounding(state, seed, game, result.state)
+        if rounded:
+            return dataclasses.replace(r, outcome="known", reason=rounded)
         if not layer.startswith("end"):
             # Different draws, same end state: an RNG-consumption difference.
             return dataclasses.replace(r, outcome="draw_diff", reason=layer + ":" + self.draw_sig(game, res))
@@ -348,6 +369,34 @@ class Runner:
         damage = self.damage_causes(state, game_end, res)
         return "+".join(sorted(set(fixes)) + damage) if damage else ""
 
+    def speed_rounding(self, state, seed, game, game_end) -> str:
+        """Paralysis and Macho Brace speed: the game truncates, Showdown rounds.
+
+        GetWhoStrikesFirst divides by 2 (Macho Brace) and 4 (paralysis) with
+        truncation; Showdown chains 0.5 and 0.25 modifiers and rounds. When
+        that changes either side's speed, Showdown is re-run with a speed stat
+        that gives the game's speed; the cause is named if everything matches.
+        """
+        fixed = copy.deepcopy(state)
+        changed = False
+        for mon in (side.party[0] for side in fixed.sides):
+            want = effective_speed(mon)
+            if showdown_speed(mon) == want:
+                continue
+            base = mon.stats["spe"]
+            for v in sorted(range(max(1, base - 16), base + 17), key=lambda v: abs(v - base)):
+                mon.stats["spe"] = v
+                if showdown_speed(mon) == want:
+                    changed = True
+                    break
+            else:
+                return ""
+        if not changed:
+            return ""
+        res = self.showdown(fixed, seed, to_script(game))
+        layer, _ = self.compare(game, res, game_end)
+        return "" if layer else "speed_rounding"
+
     def game_accuracy(self, state, e) -> int | None:
         """Cmd_accuracycheck's threshold when a stage is in play, else None."""
         attacker = state.sides[e.battler].party[0]
@@ -409,11 +458,14 @@ class Runner:
         if not any(line.startswith("|-damage|") and "[from]" in line for line in res.log):
             return ""
         mons = [s.party[0] for s in state.sides]
+        if effective_speed(mons[0]) == effective_speed(mons[1]):
+            # A tie: Showdown orders each residual by its sub-order across both
+            # mons (all poison before any trapping), the game runs all of one
+            # battler's effects, then the other's.
+            return "~residual_order"
         prio = [getattr(self.data.moves.get(m.moves[0].move), "priority", 0) for m in mons]
         if prio[0] == prio[1]:
             return ""
-        if effective_speed(mons[0]) == effective_speed(mons[1]):
-            return "~residual_order"  # Showdown shuffles the tie; the game goes by priority
         faster = 0 if mons[0].stats["spe"] > mons[1].stats["spe"] else 1
         return "~residual_order" if prio[faster] < prio[1 - faster] else ""
 

@@ -49,6 +49,8 @@ Pass `--seed N` to try other seeds on the same state.
 | 8 | `residual_order` | End-of-turn effects run in this turn's action order: `DoBattlerEndTurnEffects` walks `gBattlerByTurnOrder`, which includes move priority. | Residual effects are ordered by speed. | Faster Rattata uses Focus Punch (−3) at 99 HP with Toxic counter 8, against poisoned Meowth. The game poisons Meowth first (200 → 175), then Rattata faints. In Showdown Rattata goes first, faints, and Meowth takes nothing. |
 | 9 | `battle_end_residual` | `BattleTurnPassed` stops the end-of-turn effects once `gBattleOutcome` is set. A weather or residual loop stops at `checkteamslost`. | Every residual handler runs, then the winner is checked. | Makuhita at 1 HP sets Sandstorm and faints to it. Pelipper takes no chip in the game (261) and 16 in Showdown (245). |
 | 10 | `dream_eater_accuracy` | Dream Eater on an awake target fails before the accuracy check. | Rolls accuracy (a 100/100 roll that always passes), then fails. | This changes only the random draws, never the end state: Showdown draws one extra value. The 1 HP gap in this case file is difference 2 (Sky Uppercut into Dark/Flying). |
+| 11 | `speed_rounding` | `GetWhoStrikesFirst` (`battle_main.c`) truncates: `speed /= 2` for Macho Brace, then `speed /= 4` for paralysis. | Paralysis is `chainModify(0.25)` (`mods/gen4/conditions.js`, inherited by gen3) and Macho Brace `chainModify(0.5)`; the chained modifier rounds half down, so a quarter of 103 is 26. | Paralyzed Snorlax with Speed 103 is 25 in the game and 26 in Showdown, so Meowth (26) moves first in the game and second in Showdown. Paralysis plus Macho Brace at 101: 12 vs 13. When the speeds come out equal, the game draws a tie and Showdown does not. |
+| 12 | `residual_tie_order` | `DoBattlerEndTurnEffects` runs all of one battler's end-of-turn effects, then the other's, in the order `ENDTURN_ORDER` set (a speed tie draws `Random() & 1`). | Residuals run effect by effect: poison and partial trapping share order 10, then speed, then sub-order (poison 6, trapping 9), so on a tie every poison runs before any trapping damage. | Squirtle (122) vs badly poisoned Rattata (122, 1 HP) that used Whirlpool, end-of-turn draw "player first": the game hurts Squirtle with Whirlpool, then Rattata faints to Toxic. In Showdown Rattata faints first, the trap ends, and Squirtle takes nothing. |
 
 ## How the fuzzer handles these
 
@@ -59,13 +61,15 @@ Pass `--seed N` to try other seeds on the same state.
 - **#1 effect chance:** a roll exactly equal to the chance is moved down by one.
 - **#5 accuracy stages:** the game's threshold is computed (including Compound Eyes, Hustle and BrightPowder), and Showdown's accuracy roll is forced to the game's hit or miss.
 - **#3 Twineedle:** Showdown's extra per-hit poison rolls are answered "does not fire".
+- **#11 speed rounding:** Showdown is re-run with a Speed stat that gives the game's truncated speed.
 
 **Handled in the adapter or log.**
 
+- **Speed ties:** not a difference. The game's two tie draws (`turn_order` for the action order, `endturn_order` for the end-of-turn order) answer Showdown's tie shuffles, with the side the game put first placed first.
 - **#4 Shed Skin:** the adapter (`adapters/showdown/engine.mjs`) answers Showdown's roll with the game's rule.
 - **#9 battle-end residual:** recognised from the Showdown log, by residual damage after the battle was decided.
 
-**Attributed, reported with a `~` prefix.** These come from Showdown's damage formula, so the runner can't re-run them. It names #6, #7 and #2 only when nothing but HP differs, by at most `HP_SLACK` (4), on the side hit by a move the cause applies to. It names #8 when there is residual damage and priority let the slower Pokémon act first.
+**Attributed, reported with a `~` prefix.** These come from Showdown's damage formula, so the runner can't re-run them. It names #6, #7 and #2 only when nothing but HP differs, by at most `HP_SLACK` (4), on the side hit by a move the cause applies to. It names #8 and #12 when there is residual damage and either priority let the slower Pokémon act first or the speeds tie.
 
 #10 is not attributed. It only changes the draws, so these turns count as `draw_diff`.
 

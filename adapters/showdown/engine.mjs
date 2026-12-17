@@ -286,6 +286,9 @@ const NOOP_LABELS = new Set(['self_drop', 'tie_other']);
 // endturn_order. One game decision orders all of Showdown's residual groups,
 // so endturn_order entries are reused rather than consumed.
 const REUSABLE_LABELS = new Set(['endturn_order']);
+const ORDER_LABELS = new Set(['turn_order', 'endturn_order']);
+// Side index of a queue action or an event handler, when it has one.
+const sideOf = x => (x?.pokemon ?? x?.effectHolder ?? x?.target)?.side?.n ?? x?.side?.n ?? null;
 
 function stackNames() {
   const old = Error.stackTraceLimit;
@@ -413,7 +416,16 @@ class ScriptedPRNG {
   shuffle(items, start = 0, end = items.length) {
     while (start < end - 1) {
       const from = start, to = end;
-      const next = this.draw('shuffle', [from, to], () => this.base.random(from, to));
+      let next = this.draw('shuffle', [from, to], () => this.base.random(from, to));
+      const d = this.draws[this.draws.length - 1];
+      if (d.scripted && ORDER_LABELS.has(d.label) && to - from === 2) {
+        // The game puts the opponent (battler 1) first when its bit is set,
+        // whatever order Showdown's tied pair happens to be in.
+        const first = this.script[d.index].raw & 1;
+        const sides = [items[from], items[from + 1]].map(sideOf);
+        if (sides.includes(0) && sides.includes(1)) next = from + sides.indexOf(first);
+        d.result = next;
+      }
       if (next !== start) [items[start], items[next]] = [items[next], items[start]];
       start++;
     }

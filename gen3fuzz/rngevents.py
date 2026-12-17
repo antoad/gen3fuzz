@@ -195,9 +195,13 @@ DROPPED_LABELS: set[str] = set()
 # callers swap the pair when it returns non-zero. gBattleMainFunc tells which
 # order is being decided. Any other caller (TryDoEventsBeforeFirstTurn, the
 # switch-in order before turn 1) stays "speed_tie" and is not exact.
+# The trainer AI's if_would_go_first / if_would_not_go_first also call it,
+# while the opponent picks its move (HandleTurnActionSelectionState); those
+# draws are ignored like the AI's other draws.
 SPEED_TIE_ORDERS = {
     "SetActionsAndBattlersTurnOrder": "turn_order",
     "BattleTurnPassed": "endturn_order",  # DoFieldEndTurnEffects, ENDTURN_ORDER
+    "HandleTurnActionSelectionState": "ai",
 }
 CRIT_FIRST_MOVES = {120, 153}  # MOVE_SELF_DESTRUCT, MOVE_EXPLOSION
 
@@ -297,6 +301,8 @@ class EventMapper:
             label, exact = site.label, site.exact
             if label == "speed_tie":
                 label = self.speed_tie_label(ctx.get("main", 0)) or label
+                if label == "ai":
+                    continue
                 exact = label != "speed_tie"
             out.events.append(RngEvent(
                 label, ctx[site.battler], site.decide(call.value), call.value,

@@ -81,3 +81,5 @@ This section is not a complete list of tasks, only including immediate tasks tha
   - Thick Fat halves the attacker's Sp. Atk with truncation (`CalculateBaseDamage`); Showdown's gen4 mod (inherited by gen3) halves base power.
   - End-of-turn effects run in this turn's action order (`DoBattlerEndTurnEffects` over `gBattlerByTurnOrder`, so a priority move changes it); Showdown sorts residuals by speed.
   - Dream Eater on an awake target: the game fails before the accuracy roll, Showdown rolls accuracy first (RNG only).
+  - Paralysis and Macho Brace speed truncate in `GetWhoStrikesFirst`; Showdown's chained modifiers round (103 paralyzed: 25 vs 26).
+  - On a speed tie, end-of-turn effects run per battler in the game but per effect in Showdown (all poison before any trapping damage).

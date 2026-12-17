@@ -124,3 +124,19 @@ def test_runner_and_coverage_on_a_case(rom):
         s.sides[0].party[0].moves = [MoveSlot("HYPER_BEAM", 5)]
         r = runner.run(s, 2)
         assert [e[0] for e in r.game_events].count("turn_number") == 1
+
+
+def test_showdown_speed_rounds_where_the_game_truncates():
+    from gen3fuzz.fuzz.diff import showdown_speed
+    from gen3fuzz.fuzz.mutate import effective_speed
+    from gen3fuzz.state import MajorStatus, MonState, MoveSlot
+
+    def m(spe, item="NONE", par=True):
+        return MonState(species="SNORLAX", level=100, moves=[MoveSlot("TACKLE", 35)], hp=1, max_hp=1,
+                        stats={"spe": spe}, ability="THICK_FAT", types=("NORMAL", "NORMAL"), item=item,
+                        status=MajorStatus("PAR" if par else None))
+    # Values measured from pokemon-showdown 0.11.11 (Pokemon.getActionSpeed).
+    assert [showdown_speed(m(s)) for s in range(100, 108)] == [25, 25, 25, 26, 26, 26, 26, 27]
+    assert [showdown_speed(m(s, "MACHO_BRACE", False)) for s in range(100, 108)] == [50, 50, 51, 51, 52, 52, 53, 53]
+    assert [showdown_speed(m(s, "MACHO_BRACE")) for s in range(100, 108)] == [12, 13, 13, 13, 13, 13, 13, 13]
+    assert effective_speed(m(103)) == 25 and effective_speed(m(101, "MACHO_BRACE")) == 12
