@@ -76,7 +76,8 @@ class ShowdownEngine:
 
     def run_turn(self, state: BattleState, seed: int | str,
                  choices: tuple[str, str] = ("move 1", "move 1"),
-                 script: list[dict] | None = None) -> ShowdownResult:
+                 script: list[dict] | None = None,
+                 quick_claw_roll: bool | None = None) -> ShowdownResult:
         """``script``: the game's battle draws, [{"label", "raw"}] in order. Showdown's
         own draws come back in ``raw["draws"]`` and unused events in ``raw["unused"]``."""
         req = {
@@ -85,11 +86,17 @@ class ShowdownEngine:
         }
         if script is not None:
             req["script"] = script
+        if quick_claw_roll is not None:
+            req["quick_claw_roll"] = quick_claw_roll
         res = self._call(req)
         return ShowdownResult(
             state=BattleState.from_json(json.dumps(res["state"])),
             log=res["log"], seed=res["seed"], ended=res["ended"], winner=res["winner"], raw=res,
         )
+
+    def move_info(self, moves: list[str]) -> dict[str, dict]:
+        """{game move name: {"secondary": bool}} from Showdown's gen 3 dex."""
+        return self._call({"cmd": "move_info", "moves": list(moves)})["moves"]
 
     def close(self) -> None:
         if self._proc.poll() is None:
