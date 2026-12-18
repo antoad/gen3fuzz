@@ -1,0 +1,153 @@
+{
+ "difference": "pressure_curse",
+ "seed": 202977404,
+ "choices": [
+  "move 1",
+  "move 1"
+ ],
+ "state": {
+  "sides": [
+   {
+    "party": [
+     {
+      "species": "LUGIA",
+      "level": 100,
+      "moves": [
+       {
+        "move": "HEAL_BELL",
+        "pp": 2,
+        "pp_ups": 0
+       }
+      ],
+      "hp": 352,
+      "max_hp": 352,
+      "stats": {
+       "atk": 212,
+       "def": 276,
+       "spe": 227,
+       "spa": 193,
+       "spd": 333
+      },
+      "ability": "PRESSURE",
+      "types": [
+       "PSYCHIC",
+       "FLYING"
+      ],
+      "item": "NONE",
+      "personality": 0,
+      "ot_id": 0,
+      "ivs": [
+       30,
+       27,
+       11,
+       2,
+       8,
+       20
+      ],
+      "evs": [
+       0,
+       0,
+       0,
+       0,
+       0,
+       0
+      ],
+      "ability_num": 0,
+      "friendship": 255,
+      "status": {
+       "kind": null,
+       "counter": 0
+      },
+      "stages": {
+       "atk": 0,
+       "def": 0,
+       "spe": 0,
+       "spa": 0,
+       "spd": 0,
+       "acc": 0,
+       "eva": 0
+      },
+      "status2": 0,
+      "status3": 0
+     }
+    ],
+    "active": [
+     0
+    ],
+    "side_status": 0
+   },
+   {
+    "party": [
+     {
+      "species": "PIDGEY",
+      "level": 50,
+      "moves": [
+       {
+        "move": "CURSE",
+        "pp": 8,
+        "pp_ups": 0
+       }
+      ],
+      "hp": 200,
+      "max_hp": 200,
+      "stats": {
+       "atk": 100,
+       "def": 100,
+       "spa": 100,
+       "spd": 100,
+       "spe": 100
+      },
+      "ability": "KEEN_EYE",
+      "types": [
+       "NORMAL",
+       "FLYING"
+      ],
+      "item": "NONE",
+      "personality": 0,
+      "ot_id": 0,
+      "ivs": [
+       31,
+       31,
+       31,
+       31,
+       31,
+       31
+      ],
+      "evs": [
+       0,
+       0,
+       0,
+       0,
+       0,
+       0
+      ],
+      "ability_num": 0,
+      "friendship": 255,
+      "status": {
+       "kind": null,
+       "counter": 0
+      },
+      "stages": {
+       "atk": 0,
+       "def": 0,
+       "spe": 0,
+       "spa": 0,
+       "spd": 0,
+       "acc": 0,
+       "eva": 0
+      },
+      "status2": 0,
+      "status3": 0
+     }
+    ],
+    "active": [
+     0
+    ],
+    "side_status": 0
+   }
+  ],
+  "weather": 0,
+  "format": "singles"
+ },
+ "note": "A non-Ghost Curse is MOVE_TARGET_SELECTED in the game, so gBattlerTarget is the foe and Pressure takes 1 more PP; Showdown's non-Ghost Curse targets the user. Pidgey's Curse (8 PP) against Lugia: 6 left in the game, 7 in Showdown."
+}

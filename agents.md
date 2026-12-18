@@ -95,4 +95,13 @@ This section is not a complete list of tasks, only including immediate tasks tha
   - On a speed tie, end-of-turn effects run per battler in the game but per effect in Showdown (all poison before any trapping damage).
   - A Lansat Berry is not eaten while its holder already has Focus Energy (HOLD_EFFECT_CRITICAL_UP checks STATUS2_FOCUS_ENERGY); Showdown eats it anyway.
   - A failed Counter or Mirror Coat ignores the foe's Pressure (ppNotAffectedByPressure), spending 1 PP; Showdown spends 2.
+  - Pressure and non-damaging moves: `MOVE_TARGET_USER` moves (weather, Water Sport) lose no extra PP in the game, Imprison, non-Ghost Curse and a Magic Coat bounce do; Showdown the other way round.
+  - Destiny Bond never takes down a multi-hit attacker (`movevaluescleanup` clears HITMARKER_DESTINYBOND before each hit).
+  - A missed Spit Up uses 2 PP (`ppreduce` before `accuracycheck` and again on the miss path).
+  - Sketch fails after the target used Mimic, Transform or Sketch (last move recorded as MOVE_UNAVAILABLE); Showdown copies it.
+  - Shell Bell heals after each hit of a multi-hit move, each rounded down, at least 1; Showdown once from the total.
+  - A Focus Punch user held at 1 HP by Focus Band took 0 HP and keeps its focus (`jumpifnodamage` reads gHpDealt).
+  - Draining a Substitute heals `damage / 2` rounded down; Showdown `Math.ceil`.
+  - RNG only: no crit draw against Shell Armor / Battle Armor, and status moves check status, type and ability before `accuracycheck`; Showdown draws both.
+* Showdown adapter: each move's max PP is the game's (`pp_ups`; Showdown's sets carry 3 PP Ups), and the case's items are put back after setup (a switch-in Intimidate could eat a White Herb).
 * Future Sight and Doom Desire are left out of fuzzing: Showdown keeps the attack as a slot condition the adapter does not read and draws a damage roll the game does not.

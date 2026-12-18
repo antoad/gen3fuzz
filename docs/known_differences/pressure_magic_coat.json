@@ -1,0 +1,153 @@
+{
+ "difference": "pressure_magic_coat",
+ "seed": 4140645649,
+ "choices": [
+  "move 1",
+  "move 1"
+ ],
+ "state": {
+  "sides": [
+   {
+    "party": [
+     {
+      "species": "HO_OH",
+      "level": 100,
+      "moves": [
+       {
+        "move": "ATTRACT",
+        "pp": 15,
+        "pp_ups": 0
+       }
+      ],
+      "hp": 348,
+      "max_hp": 348,
+      "stats": {
+       "atk": 317,
+       "def": 248,
+       "spe": 209,
+       "spa": 225,
+       "spd": 393
+      },
+      "ability": "PRESSURE",
+      "types": [
+       "FIRE",
+       "FLYING"
+      ],
+      "item": "NONE",
+      "personality": 3915262553,
+      "ot_id": 0,
+      "ivs": [
+       26,
+       24,
+       0,
+       24,
+       25,
+       17
+      ],
+      "evs": [
+       0,
+       0,
+       252,
+       0,
+       0,
+       252
+      ],
+      "ability_num": 0,
+      "friendship": 255,
+      "status": {
+       "kind": null,
+       "counter": 0
+      },
+      "stages": {
+       "atk": 0,
+       "def": 0,
+       "spe": 0,
+       "spa": 0,
+       "spd": 0,
+       "acc": 0,
+       "eva": 0
+      },
+      "status2": 0,
+      "status3": 0
+     }
+    ],
+    "active": [
+     0
+    ],
+    "side_status": 0
+   },
+   {
+    "party": [
+     {
+      "species": "VENOMOTH",
+      "level": 42,
+      "moves": [
+       {
+        "move": "MAGIC_COAT",
+        "pp": 3,
+        "pp_ups": 0
+       }
+      ],
+      "hp": 111,
+      "max_hp": 111,
+      "stats": {
+       "atk": 68,
+       "def": 66,
+       "spe": 82,
+       "spa": 81,
+       "spd": 80
+      },
+      "ability": "SHIELD_DUST",
+      "types": [
+       "BUG",
+       "POISON"
+      ],
+      "item": "NONE",
+      "personality": 2947600823,
+      "ot_id": 0,
+      "ivs": [
+       2,
+       22,
+       26,
+       4,
+       24,
+       12
+      ],
+      "evs": [
+       0,
+       0,
+       0,
+       0,
+       0,
+       0
+      ],
+      "ability_num": 0,
+      "friendship": 255,
+      "status": {
+       "kind": null,
+       "counter": 0
+      },
+      "stages": {
+       "atk": 0,
+       "def": 0,
+       "spe": 0,
+       "spa": 0,
+       "spd": 0,
+       "acc": 0,
+       "eva": 0
+      },
+      "status2": 0,
+      "status3": 0
+     }
+    ],
+    "active": [
+     0
+    ],
+    "side_status": 0
+   }
+  ],
+  "weather": 0,
+  "format": "singles"
+ },
+ "note": "Magic Coat bouncing a Pressure user's move loses 1 more PP in the game (Cmd_attackcanceler calls PressurePPLose(attacker, target, MOVE_MAGIC_COAT)); Showdown's Magic Coat targets the user. Venomoth's Magic Coat (3 PP) bounces Ho-Oh's Attract: 1 left in the game, 2 in Showdown."
+}

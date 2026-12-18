@@ -1,0 +1,153 @@
+{
+ "difference": "pressure_imprison",
+ "seed": 440877717,
+ "choices": [
+  "move 1",
+  "move 1"
+ ],
+ "state": {
+  "sides": [
+   {
+    "party": [
+     {
+      "species": "SKARMORY",
+      "level": 100,
+      "moves": [
+       {
+        "move": "IMPRISON",
+        "pp": 10,
+        "pp_ups": 0
+       }
+      ],
+      "hp": 241,
+      "max_hp": 241,
+      "stats": {
+       "atk": 189,
+       "def": 267,
+       "spe": 166,
+       "spa": 124,
+       "spd": 168
+      },
+      "ability": "KEEN_EYE",
+      "types": [
+       "STEEL",
+       "FLYING"
+      ],
+      "item": "NONE",
+      "personality": 778168591,
+      "ot_id": 0,
+      "ivs": [
+       1,
+       24,
+       12,
+       21,
+       28,
+       23
+      ],
+      "evs": [
+       0,
+       0,
+       0,
+       0,
+       0,
+       0
+      ],
+      "ability_num": 0,
+      "friendship": 255,
+      "status": {
+       "kind": null,
+       "counter": 0
+      },
+      "stages": {
+       "atk": 0,
+       "def": 0,
+       "spe": 0,
+       "spa": 0,
+       "spd": 0,
+       "acc": 0,
+       "eva": 0
+      },
+      "status2": 0,
+      "status3": 0
+     }
+    ],
+    "active": [
+     0
+    ],
+    "side_status": 0
+   },
+   {
+    "party": [
+     {
+      "species": "RAIKOU",
+      "level": 75,
+      "moves": [
+       {
+        "move": "SCREECH",
+        "pp": 40,
+        "pp_ups": 0
+       }
+      ],
+      "hp": 224,
+      "max_hp": 224,
+      "stats": {
+       "atk": 141,
+       "def": 119,
+       "spe": 177,
+       "spa": 203,
+       "spd": 167
+      },
+      "ability": "PRESSURE",
+      "types": [
+       "ELECTRIC",
+       "ELECTRIC"
+      ],
+      "item": "NONE",
+      "personality": 3579533167,
+      "ot_id": 0,
+      "ivs": [
+       6,
+       12,
+       3,
+       27,
+       11,
+       17
+      ],
+      "evs": [
+       0,
+       0,
+       0,
+       0,
+       0,
+       0
+      ],
+      "ability_num": 0,
+      "friendship": 255,
+      "status": {
+       "kind": null,
+       "counter": 0
+      },
+      "stages": {
+       "atk": 0,
+       "def": 0,
+       "spe": 0,
+       "spa": 0,
+       "spd": 0,
+       "acc": 0,
+       "eva": 0
+      },
+      "status2": 0,
+      "status3": 0
+     }
+    ],
+    "active": [
+     0
+    ],
+    "side_status": 0
+   }
+  ],
+  "weather": 0,
+  "format": "singles"
+ },
+ "note": "Imprison loses 1 more PP to each foe with Pressure in the game (Cmd_tryimprison calls PressurePPLoseOnUsingImprison); Showdown's Imprison targets the user and loses 1. Skarmory's Imprison (10 PP) against Raikou: 8 left in the game, 9 in Showdown."
+}

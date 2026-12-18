@@ -1,0 +1,153 @@
+{
+ "difference": "destiny_bond_multihit",
+ "seed": 3397492227,
+ "choices": [
+  "move 1",
+  "move 1"
+ ],
+ "state": {
+  "sides": [
+   {
+    "party": [
+     {
+      "species": "GOLEM",
+      "level": 100,
+      "moves": [
+       {
+        "move": "ARM_THRUST",
+        "pp": 20,
+        "pp_ups": 0
+       }
+      ],
+      "hp": 287,
+      "max_hp": 287,
+      "stats": {
+       "atk": 250,
+       "def": 287,
+       "spe": 37,
+       "spa": 134,
+       "spd": 124
+      },
+      "ability": "STURDY",
+      "types": [
+       "ROCK",
+       "GROUND"
+      ],
+      "item": "NONE",
+      "personality": 2277823694,
+      "ot_id": 0,
+      "ivs": [
+       17,
+       25,
+       22,
+       29,
+       7,
+       3
+      ],
+      "evs": [
+       0,
+       0,
+       0,
+       0,
+       0,
+       0
+      ],
+      "ability_num": 1,
+      "friendship": 255,
+      "status": {
+       "kind": null,
+       "counter": 0
+      },
+      "stages": {
+       "atk": 0,
+       "def": 0,
+       "spe": 0,
+       "spa": 0,
+       "spd": 0,
+       "acc": 0,
+       "eva": 0
+      },
+      "status2": 0,
+      "status3": 0
+     }
+    ],
+    "active": [
+     0
+    ],
+    "side_status": 0
+   },
+   {
+    "party": [
+     {
+      "species": "NIDORAN_F",
+      "level": 30,
+      "moves": [
+       {
+        "move": "DESTINY_BOND",
+        "pp": 3,
+        "pp_ups": 0
+       }
+      ],
+      "hp": 81,
+      "max_hp": 81,
+      "stats": {
+       "atk": 35,
+       "def": 36,
+       "spe": 124,
+       "spa": 40,
+       "spd": 30
+      },
+      "ability": "POISON_POINT",
+      "types": [
+       "POISON",
+       "POISON"
+      ],
+      "item": "NONE",
+      "personality": 1543441591,
+      "ot_id": 0,
+      "ivs": [
+       29,
+       7,
+       15,
+       25,
+       28,
+       4
+      ],
+      "evs": [
+       0,
+       0,
+       0,
+       0,
+       0,
+       0
+      ],
+      "ability_num": 0,
+      "friendship": 255,
+      "status": {
+       "kind": null,
+       "counter": 0
+      },
+      "stages": {
+       "atk": 0,
+       "def": 0,
+       "spe": 0,
+       "spa": 0,
+       "spd": 0,
+       "acc": 0,
+       "eva": 0
+      },
+      "status2": 0,
+      "status3": 0
+     }
+    ],
+    "active": [
+     0
+    ],
+    "side_status": 0
+   }
+  ],
+  "weather": 0,
+  "format": "singles"
+ },
+ "note": "HITMARKER_DESTINYBOND is set once by accuracycheck's JumpIfMoveFailed and cleared by movevaluescleanup before every hit of BattleScript_MultiHitLoop, so Destiny Bond never takes down a multi-hit attacker. Golem's Arm Thrust KOs Nidoran F: Golem keeps 287 HP in the game, faints in Showdown."
+}

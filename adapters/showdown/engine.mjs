@@ -106,6 +106,11 @@ function toSet(mon) {
   };
 }
 
+function maxPP(slot) {
+  const base = dex.moves.get(sdId('moves', slot.move)).pp;
+  return base + Math.floor(base * 20 * (slot.pp_ups ?? 0) / 100);
+}
+
 function applyOverrides(pokemon, mon) {
   // The case's mons are already on the field: undo what their switch-in did
   // in Showdown (Trace copying an ability, Intimidate's drop is reset below
@@ -121,10 +126,20 @@ function applyOverrides(pokemon, mon) {
     pokemon.baseStoredStats[k] = mon.stats[k];
   }
   for (const [ours, theirs] of Object.entries(BOOST_KEYS)) pokemon.boosts[theirs] = mon.stages[ours];
+  // A switch-in ability can also have used up the item (Intimidate's drop
+  // eats a White Herb): put the case's item back.
+  const item = mon.item === 'NONE' ? '' : sdId('items', mon.item);
+  pokemon.item = item;
+  pokemon.itemState = {id: item, target: pokemon};
+  pokemon.lastItem = '';
+  pokemon.usedItemThisTurn = false;
   mon.moves.forEach((slot, i) => {
     for (const ms of [pokemon.moveSlots[i], pokemon.baseMoveSlots[i]]) {
       if (!ms) continue;
       ms.pp = slot.pp;
+      // Showdown's sets carry 3 PP Ups; the game's max PP is
+      // CalculatePPWithBonus: base + base * 20 * ppUps / 100.
+      ms.maxpp = maxPP(slot);
     }
   });
   let rest = mon.status2 >>> 0;

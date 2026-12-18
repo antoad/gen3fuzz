@@ -106,3 +106,29 @@ def test_multihit_takes_the_game_hit_count(sd, hits):
     res = sd.run_turn(state, 1, script=[{"label": "accuracy", "raw": 0}, {"label": "multihit", "raw": hits}])
     assert any(d["label"] == "multihit" and d["scripted"] for d in res.raw["draws"])
     assert f"|-hitcount|p2a: Snorlax|{hits}" in res.log
+
+
+def test_max_pp_follows_pp_ups(sd):
+    """Showdown's sets carry 3 PP Ups; a Leppa Berry must refill to the game's max PP."""
+    import copy
+
+    state = copy.deepcopy(STATE)
+    squirtle = state.sides[0].party[0]
+    squirtle.moves = [MoveSlot("HYDRO_PUMP", 1)]
+    squirtle.item = "LEPPA_BERRY"
+    for seed in range(5):
+        r = sd.run_turn(state, seed)
+        assert r.state.sides[0].party[0].moves[0].pp == 5  # Hydro Pump: 5 PP, no PP Ups
+
+
+def test_setup_abilities_leave_items(sd):
+    """Intimidate at battle setup must not use up the foe's White Herb."""
+    import copy
+
+    for user, holder in ((0, 1), (1, 0)):  # the faster battler's switch-in is the one that fires
+        state = copy.deepcopy(STATE)
+        state.sides[user].party[0].ability = "INTIMIDATE"
+        state.sides[holder].party[0].item = "WHITE_HERB"
+        r = sd.run_turn(state, 0)
+        assert r.state.sides[holder].party[0].item == "WHITE_HERB"
+        assert r.state.sides[holder].party[0].stages["atk"] == 0
