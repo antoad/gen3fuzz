@@ -1,0 +1,153 @@
+{
+ "difference": "drain_substitute_rounding",
+ "seed": 1512088709,
+ "choices": [
+  "move 1",
+  "move 1"
+ ],
+ "state": {
+  "sides": [
+   {
+    "party": [
+     {
+      "species": "MACHOP",
+      "level": 100,
+      "moves": [
+       {
+        "move": "SUBSTITUTE",
+        "pp": 4,
+        "pp_ups": 0
+       }
+      ],
+      "hp": 281,
+      "max_hp": 281,
+      "stats": {
+       "atk": 196,
+       "def": 136,
+       "spe": 106,
+       "spa": 106,
+       "spd": 106
+      },
+      "ability": "GUTS",
+      "types": [
+       "FIGHTING",
+       "FIGHTING"
+      ],
+      "item": "NONE",
+      "personality": 0,
+      "ot_id": 0,
+      "ivs": [
+       31,
+       31,
+       31,
+       31,
+       31,
+       31
+      ],
+      "evs": [
+       0,
+       0,
+       0,
+       0,
+       0,
+       0
+      ],
+      "ability_num": 0,
+      "friendship": 255,
+      "status": {
+       "kind": null,
+       "counter": 0
+      },
+      "stages": {
+       "atk": 0,
+       "def": 0,
+       "spe": 0,
+       "spa": 0,
+       "spd": 0,
+       "acc": 0,
+       "eva": 0
+      },
+      "status2": 0,
+      "status3": 0
+     }
+    ],
+    "active": [
+     0
+    ],
+    "side_status": 0
+   },
+   {
+    "party": [
+     {
+      "species": "PIDGEY",
+      "level": 50,
+      "moves": [
+       {
+        "move": "ABSORB",
+        "pp": 6,
+        "pp_ups": 0
+       }
+      ],
+      "hp": 67,
+      "max_hp": 200,
+      "stats": {
+       "atk": 100,
+       "def": 100,
+       "spa": 100,
+       "spd": 100,
+       "spe": 100
+      },
+      "ability": "KEEN_EYE",
+      "types": [
+       "NORMAL",
+       "FLYING"
+      ],
+      "item": "NONE",
+      "personality": 0,
+      "ot_id": 0,
+      "ivs": [
+       31,
+       31,
+       31,
+       31,
+       31,
+       31
+      ],
+      "evs": [
+       0,
+       0,
+       0,
+       0,
+       0,
+       0
+      ],
+      "ability_num": 0,
+      "friendship": 255,
+      "status": {
+       "kind": null,
+       "counter": 0
+      },
+      "stages": {
+       "atk": 0,
+       "def": 0,
+       "spe": 0,
+       "spa": 0,
+       "spd": 0,
+       "acc": 0,
+       "eva": 0
+      },
+      "status2": 0,
+      "status3": 0
+     }
+    ],
+    "active": [
+     0
+    ],
+    "side_status": 0
+   }
+  ],
+  "weather": 0,
+  "format": "singles"
+ },
+ "note": "Cmd_negativedamage heals gHpDealt / 2 rounded down; Showdown's substitute heals Math.ceil(damage * drain). Pidgey at 67/200 Absorbs 9 damage from Machop's Substitute: heals 4 in the game (71), 5 in Showdown (72)."
+}

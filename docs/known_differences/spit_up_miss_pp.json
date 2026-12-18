@@ -1,0 +1,153 @@
+{
+ "difference": "spit_up_miss_pp",
+ "seed": 3289959370,
+ "choices": [
+  "move 1",
+  "move 1"
+ ],
+ "state": {
+  "sides": [
+   {
+    "party": [
+     {
+      "species": "GROVYLE",
+      "level": 100,
+      "moves": [
+       {
+        "move": "SPIT_UP",
+        "pp": 10,
+        "pp_ups": 0
+       }
+      ],
+      "hp": 230,
+      "max_hp": 230,
+      "stats": {
+       "atk": 160,
+       "def": 137,
+       "spe": 54,
+       "spa": 193,
+       "spd": 147
+      },
+      "ability": "OVERGROW",
+      "types": [
+       "GRASS",
+       "GRASS"
+      ],
+      "item": "NONE",
+      "personality": 3941242932,
+      "ot_id": 0,
+      "ivs": [
+       20,
+       25,
+       30,
+       10,
+       18,
+       12
+      ],
+      "evs": [
+       0,
+       0,
+       0,
+       0,
+       0,
+       0
+      ],
+      "ability_num": 0,
+      "friendship": 255,
+      "status": {
+       "kind": null,
+       "counter": 0
+      },
+      "stages": {
+       "atk": 0,
+       "def": 0,
+       "spe": 0,
+       "spa": 0,
+       "spd": 0,
+       "acc": 0,
+       "eva": 0
+      },
+      "status2": 0,
+      "status3": 0
+     }
+    ],
+    "active": [
+     0
+    ],
+    "side_status": 0
+   },
+   {
+    "party": [
+     {
+      "species": "ARON",
+      "level": 73,
+      "moves": [
+       {
+        "move": "WISH",
+        "pp": 10,
+        "pp_ups": 0
+       }
+      ],
+      "hp": 162,
+      "max_hp": 162,
+      "stats": {
+       "atk": 118,
+       "def": 154,
+       "spe": 184,
+       "spa": 78,
+       "spd": 82
+      },
+      "ability": "STURDY",
+      "types": [
+       "STEEL",
+       "ROCK"
+      ],
+      "item": "NONE",
+      "personality": 1848358502,
+      "ot_id": 0,
+      "ivs": [
+       9,
+       2,
+       5,
+       17,
+       21,
+       26
+      ],
+      "evs": [
+       0,
+       0,
+       0,
+       0,
+       0,
+       0
+      ],
+      "ability_num": 0,
+      "friendship": 255,
+      "status": {
+       "kind": null,
+       "counter": 0
+      },
+      "stages": {
+       "atk": 0,
+       "def": 0,
+       "spe": 0,
+       "spa": 0,
+       "spd": 0,
+       "acc": 0,
+       "eva": 2
+      },
+      "status2": 0,
+      "status3": 0
+     }
+    ],
+    "active": [
+     0
+    ],
+    "side_status": 0
+   }
+  ],
+  "weather": 0,
+  "format": "singles"
+ },
+ "note": "BattleScript_EffectSpitUp runs ppreduce before accuracycheck, and the miss path BattleScript_PrintMoveMissed runs ppreduce again. Showdown fails Spit Up with nothing stockpiled before rolling accuracy. Grovyle's Spit Up (10 PP) misses Aron at +2 evasion: 8 left in the game, 9 in Showdown."
+}

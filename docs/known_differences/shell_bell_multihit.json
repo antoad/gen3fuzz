@@ -1,0 +1,153 @@
+{
+ "difference": "shell_bell_multihit",
+ "seed": 4030333650,
+ "choices": [
+  "move 1",
+  "move 1"
+ ],
+ "state": {
+  "sides": [
+   {
+    "party": [
+     {
+      "species": "CHARMANDER",
+      "level": 100,
+      "moves": [
+       {
+        "move": "EMBER",
+        "pp": 10,
+        "pp_ups": 0
+       }
+      ],
+      "hp": 219,
+      "max_hp": 219,
+      "stats": {
+       "atk": 140,
+       "def": 122,
+       "spe": 166,
+       "spa": 156,
+       "spd": 136
+      },
+      "ability": "BLAZE",
+      "types": [
+       "FIRE",
+       "FIRE"
+      ],
+      "item": "NONE",
+      "personality": 0,
+      "ot_id": 0,
+      "ivs": [
+       31,
+       31,
+       31,
+       31,
+       31,
+       31
+      ],
+      "evs": [
+       0,
+       0,
+       0,
+       0,
+       0,
+       0
+      ],
+      "ability_num": 0,
+      "friendship": 255,
+      "status": {
+       "kind": null,
+       "counter": 0
+      },
+      "stages": {
+       "atk": 0,
+       "def": 0,
+       "spe": 0,
+       "spa": 0,
+       "spd": 0,
+       "acc": 0,
+       "eva": 0
+      },
+      "status2": 0,
+      "status3": 0
+     }
+    ],
+    "active": [
+     0
+    ],
+    "side_status": 0
+   },
+   {
+    "party": [
+     {
+      "species": "RATTATA",
+      "level": 50,
+      "moves": [
+       {
+        "move": "FURY_SWIPES",
+        "pp": 15,
+        "pp_ups": 0
+       }
+      ],
+      "hp": 200,
+      "max_hp": 200,
+      "stats": {
+       "atk": 100,
+       "def": 100,
+       "spa": 100,
+       "spd": 100,
+       "spe": 100
+      },
+      "ability": "RUN_AWAY",
+      "types": [
+       "NORMAL",
+       "NORMAL"
+      ],
+      "item": "SHELL_BELL",
+      "personality": 0,
+      "ot_id": 0,
+      "ivs": [
+       31,
+       31,
+       31,
+       31,
+       31,
+       31
+      ],
+      "evs": [
+       0,
+       0,
+       0,
+       0,
+       0,
+       0
+      ],
+      "ability_num": 0,
+      "friendship": 255,
+      "status": {
+       "kind": null,
+       "counter": 0
+      },
+      "stages": {
+       "atk": 0,
+       "def": 0,
+       "spe": 0,
+       "spa": 0,
+       "spd": 0,
+       "acc": 0,
+       "eva": 0
+      },
+      "status2": 0,
+      "status3": 0
+     }
+    ],
+    "active": [
+     0
+    ],
+    "side_status": 0
+   }
+  ],
+  "weather": 0,
+  "format": "singles"
+ },
+ "note": "HOLD_EFFECT_SHELL_BELL runs after every hit (moveendto MOVEEND_NEXT_TARGET), healing each hit's damage / 8 (at least 1) and resetting shellBellDmg; Showdown heals totalDamage / 8 once. Rattata at 129/200 hits Charmander 4 times with Fury Swipes: 133 in the game, 134 in Showdown."
+}

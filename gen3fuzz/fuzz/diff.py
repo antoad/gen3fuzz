@@ -140,6 +140,8 @@ PHYSICAL_TYPES = {"NORMAL", "FIGHTING", "FLYING", "POISON", "GROUND", "ROCK", "B
 # Effects whose scripts set sDMG_MULTIPLIER or call doubledamagedealtifdamaged.
 DMG_MULTIPLIER_EFFECTS = {"REVENGE", "FACADE", "SMELLINGSALT"}
 HP_SLACK = 4
+MOVE_TARGET_USER = 1 << 4  # pokeemerald include/battle.h
+MULTI_HIT_EFFECTS = {"MULTI_HIT", "DOUBLE_HIT", "TRIPLE_KICK", "TWINEEDLE"}
 
 MOVE_LABELS = {"accuracy", "crit", "damage_roll", "effect_chance", "multihit"}
 
@@ -245,6 +247,13 @@ class Runner:
                  or self.stat_berry_max_stage(state, result.state, res)
                  or self.lansat_focus_energy(result.state, res)
                  or self.pressure_failed_counter(state, result.state, res)
+                 or self.pressure_status_move(state, result.state, res)
+                 or self.destiny_bond_multihit(state, result.state, res)
+                 or self.spit_up_miss_pp(state, game, result.state, res)
+                 or self.sketch_unavailable(state, result.state, res)
+                 or self.shell_bell_multihit(state, game, result.state, res)
+                 or self.focus_punch_zero_damage(state, res)
+                 or self.drain_substitute(state, result.state, res)
                  or self.known_cause(state, seed, game, layer, result.state, res))
         if known:
             return dataclasses.replace(r, outcome="known", reason=known)
@@ -611,6 +620,175 @@ class Runner:
         hit = any(line.startswith(f"|-damage|{them}") and "[from]" not in line for line in after[:end])
         return "" if hit else "pressure_failed_counter"
 
+    # -- found by the overnight run (KNOWN_DIFFERENCES 22-28) ------------------
+    def _move(self, mon):
+        return self.data.moves.get(mon.moves[0].move)
+
+    @staticmethod
+    def _sides(diff) -> set[int]:
+        return {"PO".index(k[0]) for k, *_ in diff}
+
+    def pressure_status_move(self, state, game_end, res) -> str:
+        """Pressure and non-damaging moves.
+
+        Game: Cmd_ppreduce adds Pressure's PP only when gBattlerTarget is a foe
+        with Pressure, so MOVE_TARGET_USER moves (weather, Water Sport...) lose
+        none; Cmd_tryimprison (PressurePPLoseOnUsingImprison), Perish Song and
+        a Magic Coat or Snatch that takes a Pressure user's move
+        (PressurePPLose) take one more on their own; a non-Ghost Curse
+        (MOVE_TARGET_SELECTED) targets the foe. Showdown deducts for the
+        Pokemon in getMoveTargets' pressureTargets: a field move hits the foe,
+        Imprison, Curse and Magic Coat target the user. Attributed when only
+        PP differs, by one, on a status move whose foe has Pressure, in the
+        direction these rules give.
+        """
+        diff = end_diff(game_end, res.state)
+        if not diff or any(not k.endswith(".pp") or abs(g - sd) != 1 for k, g, sd in diff):
+            return ""
+        for key, g, sd in diff:
+            side = "PO".index(key[0])
+            mon, foe = state.sides[side].party[0], state.sides[1 - side].party[0]
+            move = self._move(mon)
+            if move is None or move.power or foe.ability != "PRESSURE":
+                return ""
+            game_more = g < sd  # the game spent the extra PP
+            if move.effect in ("IMPRISON", "PERISH_SONG", "MAGIC_COAT", "SNATCH"):
+                ok = game_more
+            elif move.effect == "CURSE":
+                ok = game_more and "GHOST" not in mon.types
+            elif move.target == MOVE_TARGET_USER:
+                ok = not game_more
+            else:
+                ok = False
+            if not ok:
+                return ""
+        return "~pressure_status_move"
+
+    def destiny_bond_multihit(self, state, game_end, res) -> str:
+        """Destiny Bond never takes down a multi-hit attacker in the game.
+
+        HITMARKER_DESTINYBOND is set by JumpIfMoveFailed, which accuracycheck
+        calls once before BattleScript_MultiHitLoop; the loop's
+        movevaluescleanup clears it before every hit, so Cmd_tryfaintmon finds
+        none. Showdown's Destiny Bond takes the attacker down. Matched when
+        Showdown logs Destiny Bond and only the attacker (alive in the game)
+        differs.
+        """
+        if not any(line.startswith("|-activate|") and line.endswith("|move: Destiny Bond") for line in res.log):
+            return ""
+        diff = end_diff(game_end, res.state)
+        sides = self._sides(diff)
+        if len(sides) != 1:
+            return ""
+        side = sides.pop()
+        move = self._move(state.sides[side].party[0])
+        if move is None or move.effect not in MULTI_HIT_EFFECTS:
+            return ""
+        alive = game_end.sides[side].party[0].hp > 0 and res.state.sides[side].party[0].hp == 0
+        return "destiny_bond_multihit" if alive else ""
+
+    def spit_up_miss_pp(self, state, game, game_end, res) -> str:
+        """A missed Spit Up uses 2 PP in the game.
+
+        BattleScript_EffectSpitUp runs ppreduce, then accuracycheck, whose miss
+        path BattleScript_PrintMoveMissed runs attackstring and ppreduce again.
+        Showdown spends 1 (and fails Spit Up with nothing stockpiled before any
+        accuracy roll). Matched when only the user's PP differs, one less in
+        the game, after a game accuracy draw for it.
+        """
+        diff = end_diff(game_end, res.state)
+        if len(diff) != 1 or not diff[0][0].endswith(".pp") or diff[0][1] != diff[0][2] - 1:
+            return ""
+        side = "PO".index(diff[0][0][0])
+        move = self._move(state.sides[side].party[0])
+        if move is None or move.effect != "SPIT_UP":
+            return ""
+        rolled = any(e.label == "accuracy" and e.battler == side for e in game)
+        return "spit_up_miss_pp" if rolled else ""
+
+    def sketch_unavailable(self, state, game_end, res) -> str:
+        """Sketch fails after the target used Mimic, Transform or Sketch.
+
+        Cmd_mimicattackcopy, Cmd_transformdataexecution and
+        Cmd_copymovepermanently set gChosenMove to MOVE_UNAVAILABLE, which
+        MOVEEND_UPDATE_LAST_MOVES records in gLastPrintedMoves, and Sketch
+        fails on it. Showdown's Sketch copies target.lastMove. Matched when
+        only the Sketch user's moves/PP differ and Showdown logs the copy.
+        """
+        diff = end_diff(game_end, res.state)
+        sides = self._sides(diff)
+        if len(sides) != 1 or any(not k.endswith((".pp", ".moves")) for k, *_ in diff):
+            return ""
+        side = sides.pop()
+        mon, foe = state.sides[side].party[0], state.sides[1 - side].party[0]
+        if mon.moves[0].move != "SKETCH" or foe.moves[0].move not in ("MIMIC", "TRANSFORM", "SKETCH"):
+            return ""
+        copied = any(line.startswith(f"|-activate|p{side + 1}a: ") and "|move: " in line for line in res.log)
+        return "sketch_unavailable" if copied else ""
+
+    def shell_bell_multihit(self, state, game, game_end, res) -> str:
+        """Shell Bell heals after each hit of a multi-hit move in the game.
+
+        Cmd_datahpupdate records shellBellDmg only while it is 0, and
+        HOLD_EFFECT_SHELL_BELL heals shellBellDmg / 8 (at least 1) and resets
+        it; moveendto MOVEEND_NEXT_TARGET runs it after every hit. Showdown
+        heals totalDamage / 8 once. Attributed when only the holder's HP
+        differs, by at most one per hit.
+        """
+        diff = end_diff(game_end, res.state)
+        if len(diff) != 1 or not diff[0][0].endswith(".hp"):
+            return ""
+        side = "PO".index(diff[0][0][0])
+        mon = state.sides[side].party[0]
+        move = self._move(mon)
+        if mon.item != "SHELL_BELL" or move is None or move.effect not in MULTI_HIT_EFFECTS:
+            return ""
+        hits = next((e.raw for e in game if e.label == "multihit" and e.battler == side), 0)
+        if move.effect in ("DOUBLE_HIT", "TWINEEDLE"):
+            hits = 2
+        elif move.effect == "TRIPLE_KICK":
+            hits = 3
+        return "~shell_bell_multihit" if 0 < abs(diff[0][1] - diff[0][2]) <= hits else ""
+
+    def focus_punch_zero_damage(self, state, res) -> str:
+        """A Focus Punch user hit for 0 HP keeps its focus in the game.
+
+        BattleScript_EffectFocusPunch's jumpifnodamage reads
+        gProtectStructs[attacker].physicalDmg/specialDmg, set from gHpDealt:
+        0 when Focus Band holds a user already at 1 HP. Showdown loses focus on
+        any damaging hit. Matched when the user starts at 1 HP and Showdown
+        logs its Focus Band, then "cant ... Focus Punch".
+        """
+        for side, mon in enumerate(s.party[0] for s in state.sides):
+            if mon.moves[0].move != "FOCUS_PUNCH" or mon.hp != 1:
+                continue
+            me = f"p{side + 1}a: "
+            band = any(line.startswith(f"|-activate|{me}") and line.endswith("|item: Focus Band") for line in res.log)
+            lost = any(line.startswith(f"|cant|{me}") and line.endswith("|Focus Punch") for line in res.log)
+            if band and lost:
+                return "focus_punch_zero_damage"
+        return ""
+
+    def drain_substitute(self, state, game_end, res) -> str:
+        """Draining a Substitute: the game rounds down, Showdown up.
+
+        Cmd_negativedamage heals gHpDealt / 2 (at least 1); Showdown's
+        substitute onTryPrimaryHit heals Math.ceil(damage * drain). Attributed
+        when only the drainer's HP differs, one less in the game, and Showdown
+        logs the hit on a Substitute and a drain heal.
+        """
+        diff = end_diff(game_end, res.state)
+        if len(diff) != 1 or not diff[0][0].endswith(".hp") or diff[0][1] != diff[0][2] - 1:
+            return ""
+        side = "PO".index(diff[0][0][0])
+        move = self._move(state.sides[side].party[0])
+        if move is None or move.effect not in ("ABSORB", "DREAM_EATER"):
+            return ""
+        hit_sub = any((line.startswith("|-activate|") and "Substitute|[damage]" in line)
+                      or (line.startswith("|-end|") and line.endswith("|Substitute")) for line in res.log)
+        drained = any(line.startswith(f"|-heal|p{side + 1}a: ") and "[from] drain" in line for line in res.log)
+        return "~drain_substitute" if hit_sub and drained else ""
+
     def focus_punch_flinch(self, state, game, game_end, res) -> str:
         """Focus Punch user flinched: the game uses no PP, Showdown does.
 
@@ -623,9 +801,11 @@ class Runner:
         if len(diff) != 1 or not diff[0][0].endswith(".pp"):
             return ""
         side = "PO".index(diff[0][0][0])
-        if state.sides[side].party[0].moves[0].move != "FOCUS_PUNCH" or diff[0][1] != diff[0][2] + 1:
-            return ""
         foe = state.sides[1 - side].party[0]
+        # Showdown spends one more PP when the foe has Pressure.
+        spent = 2 if foe.ability == "PRESSURE" else 1
+        if state.sides[side].party[0].moves[0].move != "FOCUS_PUNCH" or diff[0][1] != diff[0][2] + spent:
+            return ""
         effect = getattr(self.data.moves.get(foe.moves[0].move), "effect", "")
         flinches = "FLINCH" in effect or effect in {"TWISTER", "SNORE", "FAKE_OUT"}
         kings_rock = any(e.label == "kings_rock" and e.battler == 1 - side for e in game)

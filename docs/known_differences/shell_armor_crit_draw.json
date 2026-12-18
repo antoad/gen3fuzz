@@ -1,0 +1,153 @@
+{
+ "difference": "shell_armor_crit_draw",
+ "seed": 970145735,
+ "choices": [
+  "move 1",
+  "move 1"
+ ],
+ "state": {
+  "sides": [
+   {
+    "party": [
+     {
+      "species": "KABUTOPS",
+      "level": 100,
+      "moves": [
+       {
+        "move": "REFLECT",
+        "pp": 10,
+        "pp_ups": 0
+       }
+      ],
+      "hp": 261,
+      "max_hp": 261,
+      "stats": {
+       "atk": 266,
+       "def": 246,
+       "spe": 196,
+       "spa": 166,
+       "spd": 176
+      },
+      "ability": "BATTLE_ARMOR",
+      "types": [
+       "ROCK",
+       "WATER"
+      ],
+      "item": "NONE",
+      "personality": 0,
+      "ot_id": 0,
+      "ivs": [
+       31,
+       31,
+       31,
+       31,
+       31,
+       31
+      ],
+      "evs": [
+       0,
+       0,
+       0,
+       0,
+       0,
+       0
+      ],
+      "ability_num": 1,
+      "friendship": 255,
+      "status": {
+       "kind": null,
+       "counter": 0
+      },
+      "stages": {
+       "atk": 0,
+       "def": 0,
+       "spe": 0,
+       "spa": 0,
+       "spd": 0,
+       "acc": 0,
+       "eva": 0
+      },
+      "status2": 0,
+      "status3": 0
+     }
+    ],
+    "active": [
+     0
+    ],
+    "side_status": 0
+   },
+   {
+    "party": [
+     {
+      "species": "RATTATA",
+      "level": 50,
+      "moves": [
+       {
+        "move": "TACKLE",
+        "pp": 10,
+        "pp_ups": 0
+       }
+      ],
+      "hp": 200,
+      "max_hp": 200,
+      "stats": {
+       "atk": 100,
+       "def": 100,
+       "spa": 100,
+       "spd": 100,
+       "spe": 100
+      },
+      "ability": "RUN_AWAY",
+      "types": [
+       "NORMAL",
+       "NORMAL"
+      ],
+      "item": "NONE",
+      "personality": 0,
+      "ot_id": 0,
+      "ivs": [
+       31,
+       31,
+       31,
+       31,
+       31,
+       31
+      ],
+      "evs": [
+       0,
+       0,
+       0,
+       0,
+       0,
+       0
+      ],
+      "ability_num": 0,
+      "friendship": 255,
+      "status": {
+       "kind": null,
+       "counter": 0
+      },
+      "stages": {
+       "atk": 0,
+       "def": 0,
+       "spe": 0,
+       "spa": 0,
+       "spd": 0,
+       "acc": 0,
+       "eva": 0
+      },
+      "status2": 0,
+      "status3": 0
+     }
+    ],
+    "active": [
+     0
+    ],
+    "side_status": 0
+   }
+  ],
+  "weather": 0,
+  "format": "singles"
+ },
+ "note": "RNG only. Cmd_critcalc draws no Random() against Shell Armor or Battle Armor; Showdown rolls a crit (1/16) and ignores it. Rattata's Tackle into Kabutops (Battle Armor): Showdown draws crit, the game does not. End states agree."
+}

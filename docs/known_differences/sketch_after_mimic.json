@@ -1,0 +1,153 @@
+{
+ "difference": "sketch_after_mimic",
+ "seed": 452090447,
+ "choices": [
+  "move 1",
+  "move 1"
+ ],
+ "state": {
+  "sides": [
+   {
+    "party": [
+     {
+      "species": "REGIROCK",
+      "level": 100,
+      "moves": [
+       {
+        "move": "SKETCH",
+        "pp": 1,
+        "pp_ups": 0
+       }
+      ],
+      "hp": 278,
+      "max_hp": 278,
+      "stats": {
+       "atk": 242,
+       "def": 425,
+       "spe": 117,
+       "spa": 122,
+       "spd": 231
+      },
+      "ability": "CLEAR_BODY",
+      "types": [
+       "ROCK",
+       "ROCK"
+      ],
+      "item": "NONE",
+      "personality": 434161302,
+      "ot_id": 0,
+      "ivs": [
+       8,
+       15,
+       20,
+       25,
+       17,
+       26
+      ],
+      "evs": [
+       0,
+       0,
+       0,
+       0,
+       0,
+       0
+      ],
+      "ability_num": 0,
+      "friendship": 255,
+      "status": {
+       "kind": null,
+       "counter": 0
+      },
+      "stages": {
+       "atk": 0,
+       "def": 0,
+       "spe": 0,
+       "spa": 0,
+       "spd": 0,
+       "acc": 0,
+       "eva": 0
+      },
+      "status2": 0,
+      "status3": 0
+     }
+    ],
+    "active": [
+     0
+    ],
+    "side_status": 0
+   },
+   {
+    "party": [
+     {
+      "species": "NINJASK",
+      "level": 78,
+      "moves": [
+       {
+        "move": "MIMIC",
+        "pp": 10,
+        "pp_ups": 0
+       }
+      ],
+      "hp": 183,
+      "max_hp": 183,
+      "stats": {
+       "atk": 161,
+       "def": 90,
+       "spe": 266,
+       "spa": 87,
+       "spd": 106
+      },
+      "ability": "SPEED_BOOST",
+      "types": [
+       "BUG",
+       "FLYING"
+      ],
+      "item": "NONE",
+      "personality": 3185169424,
+      "ot_id": 0,
+      "ivs": [
+       0,
+       21,
+       20,
+       15,
+       6,
+       30
+      ],
+      "evs": [
+       0,
+       0,
+       0,
+       0,
+       0,
+       0
+      ],
+      "ability_num": 0,
+      "friendship": 255,
+      "status": {
+       "kind": null,
+       "counter": 0
+      },
+      "stages": {
+       "atk": 0,
+       "def": 0,
+       "spe": 0,
+       "spa": 0,
+       "spd": 0,
+       "acc": 0,
+       "eva": 0
+      },
+      "status2": 0,
+      "status3": 0
+     }
+    ],
+    "active": [
+     0
+    ],
+    "side_status": 0
+   }
+  ],
+  "weather": 0,
+  "format": "singles"
+ },
+ "note": "Cmd_mimicattackcopy sets gChosenMove to MOVE_UNAVAILABLE, which MOVEEND_UPDATE_LAST_MOVES records as the last move, so Sketch fails. Showdown's Sketch copies Mimic. Regirock's Sketch (1 PP) after Ninjask's Mimic: fails in the game (0 PP), learns Mimic (10 PP) in Showdown."
+}
