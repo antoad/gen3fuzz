@@ -13,6 +13,7 @@ import json
 import os
 import shutil
 import subprocess
+import sys
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -24,7 +25,7 @@ ENGINE = ROOT / "adapters" / "showdown" / "engine.mjs"
 
 def find_node() -> str | None:
     found = os.environ.get("GEN3FUZZ_NODE") or shutil.which("node")
-    if found:
+    if found or sys.platform != "win32":
         return found
     default = Path(r"C:\Program Files\nodejs\node.exe")
     return str(default) if default.exists() else None

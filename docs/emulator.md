@@ -4,6 +4,36 @@ gen3fuzz drives mGBA through a small C shim (`gen3fuzz/emu/shim.c`) compiled
 with cffi against a static libmgba. mGBA's own Python bindings are not used:
 their build assumes a Unix toolchain and they do not expose the debugger.
 
+## Linux (Ubuntu)
+
+`tools/setup_linux.sh` does every step below: it builds a static libmgba in
+`../mgba`, makes `.venv`, builds the extension, runs `npm ci` for the
+Showdown adapter and fetches the decomp files. `INSTALL_PACKAGES=1` first
+installs the toolchain with apt (`build-essential cmake git python3-venv
+python3-dev nodejs npm`); `MGBA_DIR` puts mGBA elsewhere.
+
+```
+INSTALL_PACKAGES=1 tools/setup_linux.sh
+.venv/bin/pytest
+```
+
+By hand, the mGBA configure is the Windows one below with the default
+generator, `-DCMAKE_BUILD_TYPE=Release` and
+`-DCMAKE_POSITION_INDEPENDENT_CODE=ON` (the static library is linked into a
+shared Python extension, so it must be built with `-fPIC`), into
+`$MGBA_DIR/build`:
+
+```
+cmake -S ../mgba -B ../mgba/build -DCMAKE_BUILD_TYPE=Release \
+  -DCMAKE_POSITION_INDEPENDENT_CODE=ON <the -D options from step 1>
+cmake --build ../mgba/build -j
+MGBA_DIR=../mgba .venv/bin/python gen3fuzz/emu/_build.py
+```
+
+This writes `gen3fuzz/emu/_mgba.cpython-3XX-x86_64-linux-gnu.so`
+(gitignored). Tested on Ubuntu 26.04 (gcc 15, CMake 4.2, Python 3.14,
+Node 22).
+
 ## Requirements (Windows)
 
 * Visual Studio 2022 with the C++ workload (MSVC 14.4x, Windows SDK)
@@ -39,7 +69,8 @@ set MGBA_DIR=C:\path\to\mgba
 python gen3fuzz/emu/_build.py
 ```
 
-`MGBA_BUILD` overrides the build folder (default `$MGBA_DIR/build-msvc`).
+`MGBA_BUILD` overrides the build folder (default `$MGBA_DIR/build-msvc` on
+Windows, `$MGBA_DIR/build` elsewhere).
 This writes `gen3fuzz/emu/_mgba.cp312-win_amd64.pyd` (gitignored).
 
 ## 3. Check
