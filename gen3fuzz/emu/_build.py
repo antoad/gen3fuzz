@@ -1,8 +1,9 @@
 """Build the ``gen3fuzz.emu._mgba`` cffi extension against a static libmgba.
 
 Set ``MGBA_DIR`` to an mGBA source checkout (tag 0.10.5) that has been
-configured and built as a static library into ``$MGBA_DIR/build-msvc``
-(override with ``MGBA_BUILD``); see docs/emulator.md. Then:
+configured and built as a static library into ``$MGBA_DIR/build-msvc`` on
+Windows or ``$MGBA_DIR/build`` elsewhere (override with ``MGBA_BUILD``); see
+docs/emulator.md. Then:
 
     python gen3fuzz/emu/_build.py
 
@@ -27,7 +28,8 @@ def _paths() -> tuple[Path, Path, Path]:
         src = Path(os.environ["MGBA_DIR"]).resolve()
     except KeyError:
         sys.exit("set MGBA_DIR to the mGBA source checkout (see docs/emulator.md)")
-    build = Path(os.environ.get("MGBA_BUILD", src / "build-msvc")).resolve()
+    default_build = src / ("build-msvc" if sys.platform == "win32" else "build")
+    build = Path(os.environ.get("MGBA_BUILD", default_build)).resolve()
     candidates = [build / "Release" / "mgba.lib", build / "libmgba.a", build / "mgba.lib"]
     lib = next((c for c in candidates if c.exists()), None)
     if lib is None:
@@ -53,6 +55,10 @@ def make_ffi() -> FFI:
         defines += [("_WIN32_WINNT", "0x0600"), ("NOMINMAX", None),
                     ("WIN32_LEAN_AND_MEAN", None), ("_UNICODE", None), ("UNICODE", None)]
         libraries += ["ws2_32", "shlwapi", "user32", "shell32", "ole32"]
+    else:
+        # libmgba.a must be built with -fPIC (CMAKE_POSITION_INDEPENDENT_CODE=ON)
+        # to link into the shared extension; it needs libm and pthreads.
+        libraries += ["m", "pthread"]
     ffi.set_source(
         "gen3fuzz.emu._mgba",
         '#include "shim.h"',
