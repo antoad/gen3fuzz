@@ -104,4 +104,8 @@ This section is not a complete list of tasks, only including immediate tasks tha
   - Draining a Substitute heals `damage / 2` rounded down; Showdown `Math.ceil`.
   - RNG only: no crit draw against Shell Armor / Battle Armor, and status moves check status, type and ability before `accuracycheck`; Showdown draws both.
 * Showdown adapter: each move's max PP is the game's (`pp_ups`; Showdown's sets carry 3 PP Ups), and the case's items are put back after setup (a switch-in Intimidate could eat a White Herb).
+* Found by the first 18-hour Linux run (27k turns, 1 worker), now `KNOWN_DIFFERENCES.md` 31-32:
+  - Rage into a target it cannot affect (a Ghost) still sets rage: `setmoveeffect MOVE_EFFECT_RAGE` runs before `typecalc`; Showdown sets the volatile only on a hit.
+  - Choice Band, Thick Club, Light Ball and Deep Sea Tooth multiply the raw stat before the stat stage (`CalculateBaseDamage`); Showdown applies the boost, then the item.
+  - `diff.Runner` also attributes a formula cause whose small gap decides a faint, residual order that decides who faints first (with battle-end residual), HP gaps carried over by Endeavor or Pain Split, and uses Hidden Power's IV type.
 * Future Sight and Doom Desire are left out of fuzzing: Showdown keeps the attack as a slot condition the adapter does not read and draws a damage roll the game does not.

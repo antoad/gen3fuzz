@@ -69,6 +69,8 @@ Pass `--seed N` to try other seeds on the same state.
 | 28 | `drain_substitute_rounding` | `Cmd_negativedamage` heals `gHpDealt / 2`, rounded down, at least 1, also when the hit landed on a Substitute. | The substitute's hit handler (`mods/gen4/moves.js`, `substitute`) heals `Math.ceil(damage * drain)`. | Pidgey at 67/200 uses Absorb for 9 damage on Machop's Substitute: heals 4 in the game (71), 5 in Showdown (72). |
 | 29 | `shell_armor_crit_draw` | `Cmd_critcalc` draws no `Random()` against Shell Armor or Battle Armor. | Rolls a crit (1 in 16) and then ignores it. | RNG only, like #9: Showdown draws one more value. Rattata's Tackle into Kabutops (Battle Armor). |
 | 30 | `status_fails_before_accuracy` | Status-move scripts (`BattleScript_EffectSleep`, `...Poison`, `...Toxic`, `...Paralyze`, `...WillOWisp` and others) check the target's Substitute, status, type and ability before `accuracycheck`, so a move that cannot work draws no accuracy roll. | Rolls accuracy first, then fails. | RNG only, like #9 (the most common `draw_diff` in a long run). Oddish's Sleep Powder into Banette (Insomnia). |
+| 31 | `rage_immune` | `BattleScript_EffectRage` (`data/battle_scripts_1.s`) runs `setmoveeffect MOVE_EFFECT_RAGE` and `seteffectprimary` right after `accuracycheck`, before `BattleScript_HitFromAtkString`'s `typecalc`. A Rage that hits a target it cannot affect (a Ghost) still sets `STATUS2_RAGE`, and a later hit that turn raises the user's Attack. Only the miss path (`BattleScript_RageMiss`) clears it. | Rage's `self: {volatileStatus: 'rage'}` (`moves.js`) applies only when the move hits, so an immune target leaves no rage. | Granbull's Rage into Banette has no effect, then Banette's Mega Drain hits Granbull (203 → 139): Granbull ends at +1 Attack in the game, +0 in Showdown. |
+| 32 | `stat_item_before_stages` | `CalculateBaseDamage` (`pokemon.c`) multiplies the raw stat for Choice Band (`attack = (150 * attack) / 100`), Thick Club, Light Ball and Deep Sea Tooth, and only then applies the stat stage (`APPLY_STAT_MOD`). Hustle, Guts, Huge Power and Pure Power are applied the same way, before the stage. | `getDamage` applies the boost to the stat first, then the item's `onModifyAtk` / `onModifySpA` (`chainModify`). With a stage on the stat the results can differ. | Omastar (Attack 202, Choice Band) after Sandshrew's Tickle (-1 Attack) uses Hidden Power (Steel, 49 power): 202 → 303 → 202 in the game, 202 → 134 → 201 in Showdown; Sandshrew ends at 190 in the game, 191 in Showdown. The abilities are likely to differ the same way. Not checked. |
 
 ## How the fuzzer handles these
 
@@ -84,6 +86,7 @@ Pass `--seed N` to try other seeds on the same state.
 - **#18 King's Rock after a multi-hit move:** re-run without the game's extra roll; if that roll flinched, the end difference is attributed (`~`).
 - **#19 Magic Coat accuracy:** when Showdown's log shows Magic Coat and it made an accuracy roll the game has no counterpart for, that roll (the user's, before the bounce) is forced to hit.
 - **#15 crash damage crit:** Showdown's crash-damage crit roll is answered "no crit".
+- **#32 stat items before stages:** Showdown is re-run without the item and with the game's multiplied Attack or Sp. Atk, keeping the stages (also a stage set this turn by the foe moving first, as Tickle does).
 
 **Handled in the adapter or log.**
 
@@ -97,8 +100,17 @@ Pass `--seed N` to try other seeds on the same state.
 - **#24 Spit Up:** recognised when the only difference is one PP less in the game on a Spit Up user that the game rolled accuracy for.
 - **#25 Sketch:** recognised when only the Sketch user's PP differs, its foe used Mimic, Transform or Sketch, and Showdown logs the copy.
 - **#27 Focus Punch at 1 HP:** recognised when the Focus Punch user starts at 1 HP and the Showdown log shows its Focus Band, then it losing focus.
+- **#31 Rage into an immune target:** recognised when only the Rage user's Attack stage differs, higher in the game, and the Showdown log shows its Rage having no effect (`-immune`).
 
 **Attributed, reported with a `~` prefix.** These come from Showdown's damage formula, so the runner can't re-run them. It names #5, #6 and #1 only when nothing but HP differs, by at most `HP_SLACK` (4), on the side hit by a move the cause applies to. It names #14 when only a Shell Bell holder's HP differs (the game's higher) and Showdown logs a hit on a Substitute, or the Substitute breaking. It names #13 when the only difference is one PP (two when the foe has Pressure) on a Focus Punch user that a flinching move or King's Rock hit, and Showdown logs it losing focus. It names #7 and #11 when there is residual damage and either priority let the slower Pokémon act first or the speeds tie. It names #22 when only PP differs, by one, on a non-damaging move whose foe has Pressure, in the direction the game's rule gives (Imprison, Magic Coat, Snatch, Perish Song and non-Ghost Curse lose more in the game; `MOVE_TARGET_USER` moves lose more in Showdown). It names #26 when only a Shell Bell holder's HP differs after its multi-hit move, by at most one per hit. It names #28 when only a drainer's HP differs, one less in the game, and Showdown logs a hit on a Substitute and a drain heal.
+
+Three more cases cover a difference whose effects spread past HP:
+
+- **A small gap decides a faint.** When one engine has a battler at 0 HP and the other at 1 to `HP_SLACK`, and the foe's move has a formula cause (#1, #5, #6), that cause is named even though everything after the faint (the survivor's move, residuals, PP) differs.
+- **Residual order decides who faints first.** When the game's battle ended this turn, #7 or #11 applies, only HP, status counters, stages or items differ, and Showdown logs end-of-turn effects on a side that differs, the cause is named with `+battle_end_residual` (#8): the game's first battler to faint ended the battle before the other's poison, berry or trapping damage.
+- **Endeavor and Pain Split** set HP from both battlers' HP, so an HP gap made by a cause on one side carries over to the other.
+
+Hidden Power is checked with the type the game gives it from the user's IVs (`Cmd_hiddenpowercalc`), not its listed Normal type, for #1, #6 and #12.
 
 #9, #29 and #30 are not attributed. They only change the draws, so these turns count as `draw_diff`.
 

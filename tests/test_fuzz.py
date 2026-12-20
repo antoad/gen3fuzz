@@ -140,3 +140,36 @@ def test_showdown_speed_rounds_where_the_game_truncates():
     assert [showdown_speed(m(s, "MACHO_BRACE", False)) for s in range(100, 108)] == [50, 50, 51, 51, 52, 52, 53, 53]
     assert [showdown_speed(m(s, "MACHO_BRACE")) for s in range(100, 108)] == [12, 13, 13, 13, 13, 13, 13, 13]
     assert effective_speed(m(103)) == 25 and effective_speed(m(101, "MACHO_BRACE")) == 12
+
+
+def test_hidden_power_type_from_ivs():
+    from gen3fuzz.fuzz.diff import hidden_power_type
+    assert hidden_power_type((27, 14, 26, 22, 10, 5)) == "STEEL"
+    assert hidden_power_type((5, 11, 9, 30, 28, 9)) == "WATER"
+    assert hidden_power_type((31,) * 6) == "DARK"
+    assert hidden_power_type((30,) * 6) == "FIGHTING"
+
+
+def test_rage_immune_matches_only_the_rage_users_attack():
+    from types import SimpleNamespace
+
+    from gen3fuzz.fuzz.diff import Runner
+
+    def rager(atk_stage):
+        m = mon(100)
+        m.moves = [MoveSlot("RAGE", 10)]
+        m.stages = {**m.stages, "atk": atk_stage}
+        return m
+
+    start = state(mon(100), rager(0))
+    log = ["|", "|move|p2a: Pikachu|Rage|p1a: Pikachu", "|-immune|p1a: Pikachu",
+           "|move|p1a: Pikachu|Tackle|p2a: Pikachu", "|-damage|p2a: Pikachu|90/100"]
+    runner = Runner(None, b"", None, None, None)
+    res = SimpleNamespace(state=state(mon(100), rager(0)), log=log)
+    assert runner.rage_immune(start, state(mon(100), rager(1)), res) == "rage_immune"
+    # Rage that hit: Showdown sets rage too, so no gap is excused.
+    hit = SimpleNamespace(state=state(mon(100), rager(0)), log=[l for l in log if "-immune" not in l])
+    assert runner.rage_immune(start, state(mon(100), rager(1)), hit) == ""
+    # The game lower than Showdown is not this cause.
+    assert runner.rage_immune(start, state(mon(100), rager(0)),
+                              SimpleNamespace(state=state(mon(100), rager(1)), log=log)) == ""
