@@ -1,0 +1,152 @@
+{
+ "difference": "rage_immune",
+ "seed": 3480524388,
+ "choices": [
+  "move 1",
+  "move 1"
+ ],
+ "state": {
+  "sides": [
+   {
+    "party": [
+     {
+      "species": "BANETTE",
+      "level": 100,
+      "moves": [
+       {
+        "move": "MEGA_DRAIN",
+        "pp": 8,
+        "pp_ups": 0
+       }
+      ],
+      "hp": 251,
+      "max_hp": 251,
+      "stats": {
+       "atk": 260,
+       "def": 145,
+       "spe": 145,
+       "spa": 176,
+       "spd": 156
+      },
+      "ability": "INSOMNIA",
+      "types": [
+       "GHOST",
+       "GHOST"
+      ],
+      "item": "NONE",
+      "personality": 550360101,
+      "ot_id": 0,
+      "ivs": [
+       13,
+       2,
+       27,
+       10,
+       5,
+       25
+      ],
+      "evs": [
+       0,
+       0,
+       0,
+       0,
+       0,
+       0
+      ],
+      "ability_num": 0,
+      "friendship": 255,
+      "status": {
+       "kind": null,
+       "counter": 0
+      },
+      "stages": {
+       "atk": 0,
+       "def": 0,
+       "spe": 0,
+       "spa": 0,
+       "spd": 0,
+       "acc": 0,
+       "eva": 0
+      },
+      "status2": 0,
+      "status3": 0
+     }
+    ],
+    "active": [
+     0
+    ],
+    "side_status": 0
+   },
+   {
+    "party": [
+     {
+      "species": "GRANBULL",
+      "level": 64,
+      "moves": [
+       {
+        "move": "RAGE",
+        "pp": 10,
+        "pp_ups": 0
+       }
+      ],
+      "hp": 203,
+      "max_hp": 203,
+      "stats": {
+       "atk": 178,
+       "def": 109,
+       "spe": 145,
+       "spa": 95,
+       "spd": 83
+      },
+      "ability": "INTIMIDATE",
+      "types": [
+       "NORMAL",
+       "NORMAL"
+      ],
+      "item": "NONE",
+      "personality": 3143704524,
+      "ot_id": 0,
+      "ivs": [
+       22,
+       31,
+       14,
+       21,
+       21,
+       2
+      ],
+      "evs": [
+       0,
+       0,
+       0,
+       0,
+       0,
+       0
+      ],
+      "ability_num": 0,
+      "friendship": 255,
+      "status": {
+       "kind": null,
+       "counter": 0
+      },
+      "stages": {
+       "atk": 0,
+       "def": 0,
+       "spe": 0,
+       "spa": 0,
+       "spd": 0,
+       "acc": 0,
+       "eva": 0
+      },
+      "status2": 0,
+      "status3": 0
+     }
+    ],
+    "active": [
+     0
+    ],
+    "side_status": 0
+   }
+  ],
+  "weather": 0,
+  "format": "singles"
+ }
+}

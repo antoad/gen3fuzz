@@ -1,0 +1,152 @@
+{
+ "difference": "stat_item_before_stages",
+ "seed": 590747377,
+ "choices": [
+  "move 1",
+  "move 1"
+ ],
+ "state": {
+  "sides": [
+   {
+    "party": [
+     {
+      "species": "OMASTAR",
+      "level": 100,
+      "moves": [
+       {
+        "move": "HIDDEN_POWER",
+        "pp": 8,
+        "pp_ups": 0
+       }
+      ],
+      "hp": 277,
+      "max_hp": 277,
+      "stats": {
+       "atk": 202,
+       "def": 281,
+       "spe": 113,
+       "spa": 220,
+       "spd": 150
+      },
+      "ability": "SHELL_ARMOR",
+      "types": [
+       "ROCK",
+       "WATER"
+      ],
+      "item": "CHOICE_BAND",
+      "personality": 3961693488,
+      "ot_id": 0,
+      "ivs": [
+       27,
+       14,
+       26,
+       22,
+       10,
+       5
+      ],
+      "evs": [
+       0,
+       252,
+       0,
+       252,
+       0,
+       0
+      ],
+      "ability_num": 1,
+      "friendship": 255,
+      "status": {
+       "kind": null,
+       "counter": 0
+      },
+      "stages": {
+       "atk": 0,
+       "def": 0,
+       "spe": -4,
+       "spa": 0,
+       "spd": 0,
+       "acc": 0,
+       "eva": 0
+      },
+      "status2": 0,
+      "status3": 0
+     }
+    ],
+    "active": [
+     0
+    ],
+    "side_status": 0
+   },
+   {
+    "party": [
+     {
+      "species": "SANDSHREW",
+      "level": 99,
+      "moves": [
+       {
+        "move": "TICKLE",
+        "pp": 1,
+        "pp_ups": 0
+       }
+      ],
+      "hp": 223,
+      "max_hp": 223,
+      "stats": {
+       "atk": 198,
+       "def": 244,
+       "spe": 87,
+       "spa": 73,
+       "spd": 87
+      },
+      "ability": "SAND_VEIL",
+      "types": [
+       "GROUND",
+       "GROUND"
+      ],
+      "item": "NONE",
+      "personality": 3678609265,
+      "ot_id": 0,
+      "ivs": [
+       16,
+       5,
+       9,
+       3,
+       23,
+       23
+      ],
+      "evs": [
+       0,
+       252,
+       252,
+       0,
+       0,
+       0
+      ],
+      "ability_num": 0,
+      "friendship": 255,
+      "status": {
+       "kind": null,
+       "counter": 0
+      },
+      "stages": {
+       "atk": 0,
+       "def": 0,
+       "spe": 0,
+       "spa": 0,
+       "spd": 0,
+       "acc": 0,
+       "eva": 0
+      },
+      "status2": 0,
+      "status3": 0
+     }
+    ],
+    "active": [
+     0
+    ],
+    "side_status": 0
+   }
+  ],
+  "weather": 0,
+  "format": "singles"
+ }
+}

@@ -144,6 +144,32 @@ MOVE_TARGET_USER = 1 << 4  # pokeemerald include/battle.h
 MULTI_HIT_EFFECTS = {"MULTI_HIT", "DOUBLE_HIT", "TRIPLE_KICK", "TWINEEDLE"}
 
 MOVE_LABELS = {"accuracy", "crit", "damage_roll", "effect_chance", "multihit"}
+# Effects whose damage is derived from the HPs (Endeavor, Pain Split): an HP
+# gap on the other side carries over to their target.
+HP_DERIVED_EFFECTS = {"ENDEAVOR", "PAIN_SPLIT"}
+# Hold effects CalculateBaseDamage (pokemon.c) applies to the raw stat, before
+# APPLY_STAT_MOD: hold effect -> (species or None, stat, num, den). Showdown
+# applies them (onModifyAtk / onModifySpA) after the boosts.
+STAT_ITEMS = {
+    "CHOICE_BAND": (None, "atk", 150, 100),
+    "THICK_CLUB": (("CUBONE", "MAROWAK"), "atk", 2, 1),
+    "LIGHT_BALL": (("PIKACHU",), "spa", 2, 1),
+    "DEEP_SEA_TOOTH": (("CLAMPERL",), "spa", 2, 1),
+}
+# Cmd_hiddenpowercalc: (15 * typeBits) / 63 + 1, skipping TYPE_MYSTERY.
+HIDDEN_POWER_TYPES = ("FIGHTING", "FLYING", "POISON", "GROUND", "ROCK", "BUG", "GHOST", "STEEL",
+                      "FIRE", "WATER", "GRASS", "ELECTRIC", "PSYCHIC", "ICE", "DRAGON", "DARK")
+
+
+def hidden_power_type(ivs) -> str:
+    """Hidden Power's type from IVs in (hp, atk, def, spe, spa, spd) order."""
+    bits = sum((iv & 1) << i for i, iv in enumerate(ivs))
+    return HIDDEN_POWER_TYPES[15 * bits // 63]
+
+
+def move_type(mon, move) -> str:
+    """The type a move is used with: Hidden Power's comes from the user's IVs."""
+    return hidden_power_type(mon.ivs) if move.effect == "HIDDEN_POWER" else move.type
 
 
 def to_script(game, raws=None) -> list[dict]:
@@ -235,7 +261,8 @@ class Runner:
             return dataclasses.replace(r, outcome="skip", reason="showdown_unlabelled:" + unlabelled[0])
         rounded = (self.speed_rounding(state, seed, game, result.state)
                    or self.multihit_kings_rock(state, seed, game, result.state, res)
-                   or (layer.startswith("end") and self.type_item_rounding(state, seed, game, result.state)))
+                   or (layer.startswith("end") and self.type_item_rounding(state, seed, game, result.state))
+                   or (layer.startswith("end") and self.stat_item_before_stages(state, seed, game, result.state)))
         if rounded:
             return dataclasses.replace(r, outcome="known", reason=rounded)
         if not layer.startswith("end"):
@@ -254,7 +281,10 @@ class Runner:
                  or self.shell_bell_multihit(state, game, result.state, res)
                  or self.focus_punch_zero_damage(state, res)
                  or self.drain_substitute(state, result.state, res)
-                 or self.known_cause(state, seed, game, layer, result.state, res))
+                 or self.rage_immune(state, result.state, res)
+                 or self.known_cause(state, seed, game, layer, result.state, res)
+                 or self.residual_decides_battle(state, result, res)
+                 or self.formula_decides_faint(state, result.state, res))
         if known:
             return dataclasses.replace(r, outcome="known", reason=known)
         return dataclasses.replace(r, outcome="mismatch", reason=layer)
@@ -512,9 +542,9 @@ class Runner:
             for mon in (side.party[0] for side in fixed.sides):
                 item = self.data.items.get(mon.item)
                 move = self.data.moves.get(mon.moves[0].move)
-                if not item or not move or not move.power or item.hold_effect != f"{move.type}_POWER":
+                if not item or not move or not move.power or item.hold_effect != f"{move_type(mon, move)}_POWER":
                     continue
-                stat = "atk" if move.type in PHYSICAL_TYPES else "spa"
+                stat = "atk" if move_type(mon, move) in PHYSICAL_TYPES else "spa"
                 mod = int((100 + item.param) / 100 * 4096)
                 want = mon.stats[stat] * (100 + item.param) // 100
                 if _modify(mon.stats[stat], mod) == want:
@@ -524,6 +554,43 @@ class Runner:
                 changed = True
             return changed
         return self.rerun_fixed(state, seed, game, game_end, fix, "type_item_rounding")
+
+    def stat_item_before_stages(self, state, seed, game, game_end) -> str:
+        """Choice Band, Thick Club, Light Ball, Deep Sea Tooth: before vs after stages.
+
+        CalculateBaseDamage (pokemon.c) multiplies the raw Attack or Sp. Atk
+        (``attack = (150 * attack) / 100`` for Choice Band) and only then
+        applies the stat stage (APPLY_STAT_MOD); Showdown's getDamage applies
+        the boost first and the item's onModifyAtk/onModifySpA after it. With
+        a stage on the stat the two can differ (Attack 202 at -1 with Choice
+        Band: 303 then 202 in the game, 134 then 201 in Showdown). Showdown is
+        re-run without the item and with the game's multiplied stat, keeping
+        the stages, which it then applies as the game does.
+        """
+        def fix(fixed):
+            changed = False
+            for mon, end in zip((side.party[0] for side in fixed.sides),
+                                (side.party[0] for side in game_end.sides)):
+                item = self.data.items.get(mon.item)
+                move = self.data.moves.get(mon.moves[0].move)
+                rule = STAT_ITEMS.get(item.hold_effect) if item else None
+                if not rule or not move or not move.power:
+                    continue
+                species, stat, num, den = rule
+                if species and mon.species not in species:
+                    continue
+                if stat != ("atk" if move_type(mon, move) in PHYSICAL_TYPES else "spa"):
+                    continue
+                # A stage set before the move (at the start, or by the foe
+                # moving first, as Tickle does) is what makes them differ:
+                # without one, 150/100 truncated equals Showdown's rounding.
+                if not mon.stages.get(stat, 0) and not end.stages.get(stat, 0):
+                    continue
+                mon.stats[stat] = mon.stats[stat] * num // den
+                mon.item = "NONE"
+                changed = True
+            return changed
+        return self.rerun_fixed(state, seed, game, game_end, fix, "stat_item_before_stages")
 
     def shell_bell_substitute(self, state, game_end, res) -> str:
         """Shell Bell after hitting a Substitute.
@@ -853,6 +920,11 @@ class Runner:
             if not found and order:
                 found = [order]
             if not found:
+                # Endeavor and Pain Split set HP from both HPs: the gap the other
+                # side's cause made carries over.
+                move = self._move(state.sides[1 - side].party[0])
+                if move is not None and move.effect in HP_DERIVED_EFFECTS:
+                    continue
                 return []
             causes += found
         return sorted(set(causes))
@@ -867,11 +939,11 @@ class Runner:
         if move.effect in DMG_MULTIPLIER_EFFECTS:
             # Cmd_damagecalc doubles the finished base damage; Showdown base power.
             out.append("~dmg_multiplier")
-        if dfn.ability == "THICK_FAT" and move.type in ("FIRE", "ICE"):
+        if dfn.ability == "THICK_FAT" and move_type(atk, move) in ("FIRE", "ICE"):
             # CalculateBaseDamage halves Sp. Atk; Showdown (gen4 mod) base power.
             out.append("~thick_fat")
         species = self.data.species.get(dfn.species)
-        if species and len(self.data.type_entries(move.type, species.types)) >= 2:
+        if species and len(self.data.type_entries(move_type(atk, move), species.types)) >= 2:
             # ModulateDmgByType truncates after each entry; Showdown once.
             out.append("~type_truncation")
         return out
@@ -891,6 +963,79 @@ class Runner:
             return ""
         faster = 0 if mons[0].stats["spe"] > mons[1].stats["spe"] else 1
         return "~residual_order" if prio[faster] < prio[1 - faster] else ""
+
+    def residual_decides_battle(self, state, result, res) -> str:
+        """#7 / #11 decide who faints first at the end of the turn, then #8 stops the rest.
+
+        Both engines end the battle at the end of the turn, but in a different
+        order: the game's first fainting battler ends it before the other's
+        residuals (poison, berries, trapping damage) run. Attributed when the
+        game's battle ended, residual order applies (priority or a speed tie),
+        only residual-touched fields differ (HP, status counter, stages, item),
+        and Showdown's log shows end-of-turn effects on a side that differs.
+        """
+        if not result.outcome:
+            return ""
+        diff = end_diff(result.state, res.state)
+        if not diff or any(k.split(".", 1)[1] not in ("hp", "counter", "stages", "item") for k, *_ in diff):
+            return ""
+        order = self.residual_order(state, res)
+        if not order:
+            return ""
+        log = res.log
+        last_move = max((i for i, line in enumerate(log) if line.startswith("|move|")), default=-1)
+        late = [line for line in log[last_move + 1:] if "[from]" in line or line.startswith("|-enditem|")]
+        hit = {0 if "|p1a:" in line else 1 for line in late if "|p1a:" in line or "|p2a:" in line}
+        return order + "+battle_end_residual" if hit & self._sides(diff) else ""
+
+    def formula_decides_faint(self, state, game_end, res) -> str:
+        """A damage-formula cause's small HP gap decided whether a battler fainted.
+
+        #1, #5 and #6 are attributed on HP alone; when the gap is the
+        difference between 0 and a few HP, everything after the faint (the
+        survivor's move, residuals, PP) differs too. Attributed when one engine
+        has a battler at 0 and the other at 1..HP_SLACK, and the foe's move
+        has a formula cause.
+        """
+        for side in (0, 1):
+            g, sd = game_end.sides[side].party[0].hp, res.state.sides[side].party[0].hp
+            if min(g, sd) == 0 and 0 < max(g, sd) <= HP_SLACK:
+                causes = self.formula_causes(state, attacker=1 - side)
+                if causes:
+                    return "+".join(causes)
+        return ""
+
+    def rage_immune(self, state, game_end, res) -> str:
+        """Rage into a target it cannot affect still sets rage in the game.
+
+        BattleScript_EffectRage runs ``setmoveeffect MOVE_EFFECT_RAGE`` and
+        ``seteffectprimary`` right after ``accuracycheck``, before
+        BattleScript_HitFromAtkString's ``typecalc``, so a Ghost (or any
+        immunity) still leaves STATUS2_RAGE on the user, and a later hit that
+        turn raises its Attack. Showdown's ``self: {volatileStatus: 'rage'}``
+        applies only when the move hits. Matched when only the Rage user's
+        Attack stage differs, higher in the game, and Showdown logs its Rage
+        as having no effect (-immune).
+        """
+        diff = end_diff(game_end, res.state)
+        if not diff or any(not k.endswith(".stages") for k, *_ in diff):
+            return ""
+        for key, g, sd in diff:
+            side = "PO".index(key[0])
+            if state.sides[side].party[0].moves[0].move != "RAGE":
+                return ""
+            gs, ss = dict(g), dict(sd)
+            if gs.get("atk", 0) <= ss.get("atk", 0):
+                return ""
+            if {k: v for k, v in gs.items() if k != "atk"} != {k: v for k, v in ss.items() if k != "atk"}:
+                return ""
+            me, them = ("p1a", "p2a") if side == 0 else ("p2a", "p1a")
+            log = res.log
+            i = next((i for i, line in enumerate(log)
+                      if line.startswith(f"|move|{me}:") and "|Rage|" in line), None)
+            if i is None or not any(line.startswith(f"|-immune|{them}:") for line in log[i + 1:i + 3]):
+                return ""
+        return "rage_immune"
 
     @property
     def data(self):
